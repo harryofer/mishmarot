@@ -84,7 +84,12 @@ self.addEventListener('fetch', e => {
       // Read the old copy before handing it to the page - a body can only be read once
       const oldText = cached ? await cached.clone().text() : null;
 
-      const fromNetwork = fetch(req).then(async r => {
+      // GitHub Pages serves index.html with max-age=600, so a plain fetch could
+      // be answered from the HTTP cache for ten minutes after a deploy - the
+      // check would see the old copy, find no change, and never announce the
+      // update. 'no-cache' always revalidates with the server (a cheap 304 when
+      // nothing changed), so a new build is seen on the very next open.
+      const fromNetwork = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(async r => {
         // Only trust a good response; a Pages deploy can briefly serve errors,
         // and caching one would strand every client on it
         if (!r || !r.ok) return r;
