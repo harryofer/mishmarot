@@ -548,7 +548,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.8';
+const APP_VERSION = '5.9';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -632,7 +632,9 @@ function saveGTok(t){
   if(_gPersist){ try{ localStorage.setItem('sw_gtok',JSON.stringify({t,exp:_gTokExp})); }catch(e){} }
   _gcalAsks=0;
   gcalKick(0);   // whatever was waiting for a sign-in can go out now
+  _gTokWake.forEach(f=>{ try{ f(); }catch(e){} });
 }
+const _gTokWake = [];   // others that wait for a sign-in (the Drive backup) add themselves here
 function clearGTok(){ _gToken=null; _gTokExp=0; try{ localStorage.removeItem('sw_gtok'); }catch(e){} }
 const gTokFresh = () => !!_gToken && Date.now()<_gTokExp;
 const GSCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
@@ -1183,6 +1185,94 @@ async function deleteDriveFile(id){
     await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id),{method:'DELETE',headers:{Authorization:'Bearer '+_gToken}});
   }catch(e){}
 }
+
+// ── Google Drive: the backup file ────────────────────────────
+// One function writes the backup, for the button in Settings and for the
+// automatic backup alike. It reads what is stored right now, so it does not
+// depend on which screen happens to be open — the automatic backup used to
+// live inside the Settings screen and ran only while that screen was showing.
+const DRIVE_BACKUP = 'shifts_backup.json';
+async function driveCall(url, opts){
+  let r;
+  try{ r=await fetch(url,{...opts,headers:{Authorization:'Bearer '+_gToken,...((opts&&opts.headers)||{})}}); }
+  catch(e){ throw gcalErr('network',0,e&&e.message); }
+  if(!r.ok) throw await gcalFail(r);   // a refusal is never taken for a finished backup
+  return r;
+}
+async function driveFindBackup(){
+  const q=encodeURIComponent("name='"+DRIVE_BACKUP+"' and trashed=false");
+  const j=await (await driveCall('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)')).json();
+  return j.files&&j.files[0]?j.files[0].id:null;
+}
+// What is stored, exactly: a part that cannot be read stops the backup rather
+// than going up as "nothing", which would write an empty file over a good one
+function driveSnapshot(){
+  const part=(k,d)=>{ const v=localStorage.getItem(k); if(v==null) return d; try{ return JSON.parse(v); }catch(e){ throw gcalErr('local',0,''); } };
+  return {jobs:part('sw_jobs',[]),shifts:part('sw_shifts',[]),payslips:part('sw_payslips',[]),
+    expenses:part('sw_expenses',[]),settings:part('sw_settings',{}),exportedAt:new Date().toISOString()};
+}
+// One backup at a time: two at once could each find no file yet and each make one
+let _bkChain = Promise.resolve();
+function driveBackup(){
+  const p=_bkChain.then(driveBackupNow,driveBackupNow);
+  _bkChain=p.then(()=>{},()=>{});
+  return p;
+}
+async function driveBackupNow(){
+  const content=JSON.stringify(driveSnapshot(),null,2);
+  const id=await driveFindBackup();
+  if(id){
+    await driveCall('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(id)+'?uploadType=media',
+      {method:'PATCH',headers:{'Content-Type':'application/json'},body:content});
+  } else {
+    const b='--BOUND', meta=JSON.stringify({name:DRIVE_BACKUP,mimeType:'application/json'});
+    const body=[b+'\r\nContent-Type: application/json\r\n\r\n'+meta,
+                b+'\r\nContent-Type: application/json\r\n\r\n'+content,b+'--'].join('\r\n');
+    await driveCall('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+      {method:'POST',headers:{'Content-Type':'multipart/related; boundary=BOUND'},body});
+  }
+}
+// The automatic backup. App says "something changed" (driveAutoMark); a few
+// quiet seconds later the file is written. That a backup is owed is kept in
+// localStorage, so closing the app before it went out only postpones it.
+//   wait: '' | 'auth' (needs a Google sign-in) | 'offline'
+const _bk = {want:false,wait:'',ok:0,err:''};
+const _bkSubs = new Set();
+let _bkTimer = null, _bkBusy = false, _bkQuietUntil = 0;
+function bkSet(patch){ Object.assign(_bk,patch); _bkSubs.forEach(f=>{ try{ f({..._bk}); }catch(e){} }); }
+const bkOwed = () => { try{ return localStorage.getItem('sw_bk_want')==='1'; }catch(e){ return false; } };
+function bkOwe(on){ try{ if(on) localStorage.setItem('sw_bk_want','1'); else localStorage.removeItem('sw_bk_want'); }catch(e){} }
+function driveAutoMark(){
+  if(Date.now()<_bkQuietUntil) return;      // a restore just put the backup's own content in place
+  bkOwe(true);
+  clearTimeout(_bkTimer);
+  _bkTimer=setTimeout(driveAutoRun,4000);
+}
+async function driveAutoRun(){
+  clearTimeout(_bkTimer); _bkTimer=null;
+  if(_bkBusy) return;
+  if(!bkOwed()){ if(_bk.want||_bk.wait) bkSet({want:false,wait:''}); return; }
+  const st=lsJson('sw_settings',{})||{};
+  if(!st.autoBackup||!st.gConnected){ bkOwe(false); bkSet({want:false,wait:''}); return; }
+  if(navigator.onLine===false){ bkSet({want:true,wait:'offline'}); return; }
+  if(!gTokFresh()){ bkSet({want:true,wait:'auth'}); return; }
+  _bkBusy=true;
+  bkOwe(false);            // a change made while the file is going up sets it again
+  try{
+    const snap=driveSnapshot();
+    // Nothing entered yet: there is nothing to protect, and an empty file must
+    // never replace a backup made on another device
+    if(snap.jobs.length||snap.shifts.length){ await driveBackup(); bkSet({want:bkOwed(),wait:'',ok:Date.now(),err:''}); }
+    else bkSet({want:false,wait:''});
+  }catch(e){
+    bkOwe(true);
+    if(e.kind==='auth'){ clearGTok(); bkSet({want:true,wait:'auth'}); }
+    else if(e.kind==='network') bkSet({want:true,wait:'offline'});
+    else bkSet({want:true,wait:'',err:gcalErrText(e)});
+  }
+  _bkBusy=false;
+}
+_gTokWake.push(()=>driveAutoRun());
 
 // ── Tax (Israel 2026 estimate) ───────────────────────────────
 const BRACKETS  = [{l:7380,r:.10},{l:10620,r:.14},{l:17040,r:.20},{l:22440,r:.31},{l:46640,r:.35},{l:60130,r:.47},{l:1e9,r:.50}];
@@ -3511,49 +3601,37 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
     return ()=>clearInterval(iv);
   },[]);
 
-  // Auto-backup: debounced backup to Drive whenever jobs/shifts change (if enabled and connected)
-  const autoRef=useRef(null);
-  useEffect(()=>{
-    if(!token || !(settings&&settings.autoBackup)) return;
-    clearTimeout(autoRef.current);
-    autoRef.current=setTimeout(()=>{ backup(); }, 4000);
-    return ()=>clearTimeout(autoRef.current);
-  },[jobs,shifts,payslips,token]);
-
-  const findFile = async () => {
-    const q = encodeURIComponent("name='"+FILE+"' and trashed=false");
-    const r = await fetch('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)',
-      {headers:{Authorization:'Bearer '+token}});
-    const j = await r.json();
-    return j.files&&j.files[0] ? j.files[0].id : null;
-  };
-
-  const backup = async () => {
-    if (!token) return;
+  // The automatic backup runs from App (see driveAutoMark), on every screen.
+  // This is the button: the same file, written now.
+  const bk=useBkUi();
+  const runBackup = async () => {
     setBusy(true); setStatus('מגבה...');
-    try {
-      const content = JSON.stringify({jobs,shifts,payslips,expenses,settings,exportedAt:new Date().toISOString()},null,2);
-      const existId = await findFile();
-      if (existId) {
-        await fetch('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(existId)+'?uploadType=media',
-          {method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:content});
-      } else {
-        const b='--BOUND', meta=JSON.stringify({name:FILE,mimeType:'application/json'});
-        const body=[b+'\r\nContent-Type: application/json\r\n\r\n'+meta,
-                    b+'\r\nContent-Type: application/json\r\n\r\n'+content,b+'--'].join('\r\n');
-        await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
-          {method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary=BOUND'},body});
-      }
+    try{
+      await driveBackup();
+      bkOwe(false); bkSet({want:false,wait:'',ok:Date.now(),err:''});
       setStatus('גיבוי הושלם ✓ '+new Date().toLocaleTimeString('he-IL'));
-    } catch(e) { setStatus('שגיאת גיבוי: '+e.message); }
+    }catch(e){
+      if(e&&e.kind==='auth') clearGTok();
+      setStatus('שגיאת גיבוי: '+gcalErrText(e));
+    }
     setBusy(false);
   };
+  // The press is a moment Google's window may open, so a sign-in that has run
+  // out is renewed first
+  const backup = () => {
+    if(gTokFresh()) return runBackup();
+    setStatus('מתחבר ל-Google...');
+    bkOwe(false);      // this press does the backup; the automatic one need not also go when the sign-in lands
+    googleConnect(settings,t=>{ if(t){ setToken(t); runBackup(); } else setStatus('שגיאה: ההתחברות ל-Google לא הושלמה'); });
+  };
+  const findFile = () => driveFindBackup();
 
   const restore = async () => {
     if (!token) return;
     if (!confirm('שחזור יחליף את כל הנתונים הנוכחיים. להמשיך?')) return;
     setBusy(true); setStatus('משחזר...');
     try {
+      _bkQuietUntil=Date.now()+3000;   // what comes back is the backup itself: no need to send it up again
       const id = await findFile();
       if (!id) { setStatus('לא נמצא קובץ גיבוי ב-Drive'); setBusy(false); return; }
       const r = await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',
@@ -3612,7 +3690,14 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
         <label class="flex items-center justify-between cursor-pointer select-none pt-1">
           <span class="text-sm text-gray-700">גיבוי אוטומטי בכל שינוי</span>
           <input type="checkbox" checked=${!!(settings&&settings.autoBackup)} onChange=${e=>setSettings(s=>({...s,autoBackup:e.target.checked}))} class="w-4 h-4 rounded"/>
-        </label>`
+        </label>
+        ${!!(settings&&settings.autoBackup)&&html`<div role="status" class=${'text-[11px] leading-5 '+(bk.err?'text-red-600':bk.want&&bk.wait?'text-amber-700':'text-gray-500')}>
+          ${bk.want&&bk.wait==='auth'?'גיבוי ממתין להתחברות ל-Google. לחץ "גבה ל-Drive" כדי להתחבר ולגבות.'
+            :bk.want&&bk.wait==='offline'?'אין רשת. הגיבוי יעלה כשהרשת תחזור.'
+            :bk.err?'שגיאה: הגיבוי האחרון לא עלה ('+bk.err+').'
+            :bk.ok?'גיבוי אוטומטי אחרון '+new Date(bk.ok).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})
+            :'כל שינוי מגובה ל-Drive תוך כמה שניות, מכל מסך באפליקציה.'}
+        </div>`}`
       : html`<button onClick=${connect}
           class="w-full bg-blue-500 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-600 transition-colors">
           <${Icon} name="login" size=${14}/> חבר חשבון Google</button>
@@ -4781,6 +4866,11 @@ function useGcalUi(){
   useEffect(()=>{ _gcalSubs.add(setV); setV({..._gcalUi}); return ()=>{ _gcalSubs.delete(setV); }; },[]);
   return v;
 }
+function useBkUi(){
+  const [v,setV]=useState(()=>({..._bk}));
+  useEffect(()=>{ _bkSubs.add(setV); setV({..._bk}); return ()=>{ _bkSubs.delete(setV); }; },[]);
+  return v;
+}
 // A failure in words the user can act on
 function gcalErrText(e){
   const k=e&&e.kind;
@@ -4819,6 +4909,16 @@ function GcalPill({settings,onSettings}){
     const t=setTimeout(()=>setLate(true),4000);
     return ()=>clearTimeout(t);
   },[ui.phase]);
+  // The same patience for a backup that waits for a sign-in
+  const bk=useBkUi();
+  const bkAuth=bk.want&&bk.wait==='auth';
+  const [bkLate,setBkLate]=useState(false);
+  useEffect(()=>{
+    setBkLate(false);
+    if(!bkAuth) return;
+    const t=setTimeout(()=>setBkLate(true),4000);
+    return ()=>clearTimeout(t);
+  },[bkAuth]);
   const n=ui.pending;
   let pill=null;
   if(ui.phase==='syncing') pill={t:'מעדכן יומן…'+(n>3?' נותרו '+n:''),c:'bg-blue-50 text-blue-700'};
@@ -4828,6 +4928,8 @@ function GcalPill({settings,onSettings}){
   else if(n>0&&ui.phase==='retry') pill={t:'יומן ממתין',c:'bg-amber-100 text-amber-700'};
   else if(ui.phase==='error') pill={t:'שגיאה ביומן · הקש',c:'bg-red-50 text-red-600',
     go:onSettings,label:'היומן לא עודכן. הקש לפרטים בהגדרות'};
+  else if(bkAuth&&bkLate) pill={t:'גיבוי ממתין · הקש להתחברות',c:'bg-amber-100 text-amber-700',
+    go:()=>googleConnect(settings),label:'הגיבוי ל-Drive ממתין להתחברות ל-Google. הקש כדי להתחבר'};
   // never "updated" while something is still waiting
   else if(done&&n===0) pill={t:'היומן עודכן ✓',c:'bg-emerald-100 text-emerald-700'};
   const cls='text-[10px] font-medium px-1.5 py-0.5 rounded-full whitespace-nowrap ';
@@ -4868,12 +4970,22 @@ function App() {
   // moment before closing still leaves the phone.
   useEffect(()=>{
     gcalKick(1500);
-    const on=()=>{ gLoadGis(); gcalKick(0); };
-    const vis=()=>{ if(document.visibilityState==='hidden') gcalRun(); else gcalKick(0); };
+    const first=setTimeout(driveAutoRun,2500);      // a backup still owed from last time
+    const on=()=>{ gLoadGis(); gcalKick(0); driveAutoRun(); };
+    const vis=()=>{ if(document.visibilityState==='hidden') gcalRun(); else gcalKick(0); driveAutoRun(); };
     window.addEventListener('online',on);
     document.addEventListener('visibilitychange',vis);
-    return ()=>{ window.removeEventListener('online',on); document.removeEventListener('visibilitychange',vis); };
+    return ()=>{ clearTimeout(first); window.removeEventListener('online',on); document.removeEventListener('visibilitychange',vis); };
   },[]);
+
+  // Automatic backup: anything saved, on any screen, is owed to Drive. It used
+  // to be watched from inside the Settings screen, so a shift added elsewhere
+  // was not backed up until Settings was next opened.
+  const bkSeen=useRef(false);
+  useEffect(()=>{
+    if(!bkSeen.current){ bkSeen.current=true; return; }    // opening the app is not a change
+    if(settings&&settings.autoBackup&&settings.gConnected) driveAutoMark();
+  },[jobs,shifts,payslips,expenses,settings]);
 
   const darkMode=!!(settings&&settings.darkMode);
   const toggleDark=()=>setSettings(s=>({...s,darkMode:!s.darkMode}));
