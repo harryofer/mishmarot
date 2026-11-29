@@ -3,14 +3,16 @@
 שרת חינמי (Cloudflare Workers) ששולח התראות לטלפון גם כשהאפליקציה סגורה.
 המסלול החינמי מספיק בגדול: 100,000 בקשות ליום, ואנחנו משתמשים ב-96 בלבד (בדיקה כל 15 דקות).
 
-## מפתחות שכבר נוצרו עבורך
+## יצירת מפתחות
 
+כל שרת צריך זוג מפתחות משלו. יוצרים אותו פעם אחת:
+```bash
+npx web-push generate-vapid-keys
 ```
-VAPID_PUBLIC  = BAz_qeVepTEtRug-tFeIRK95ZXlCnLY7SBQWEF2LjUxUjXhwH2zKkw0mynGkXxGm0jh844Q7v5udSeG1NypPTgc
-VAPID_PRIVATE = YWKh2aQA5vtWI0rzgMRFbT8733XCW_66O4JAQhY5fJk
-```
+הפקודה מדפיסה מפתח ציבורי (Public Key) ומפתח פרטי (Private Key).
 
-⚠️ ה-PRIVATE הוא סוד — הוא נשמר רק כ-secret בשרת, לא בקוד האתר.
+⚠️ המפתח הפרטי הוא סוד. הוא נשמר רק כ-secret בשרת (שלב 4).
+אין לשמור אותו בקובץ במאגר, ואין לשתף אותו.
 
 ---
 
@@ -39,8 +41,8 @@ npx wrangler secret put VAPID_PUBLIC
 npx wrangler secret put VAPID_PRIVATE
 npx wrangler secret put VAPID_SUBJECT
 ```
-- `VAPID_PUBLIC` / `VAPID_PRIVATE` — מהמפתחות למעלה
-- `VAPID_SUBJECT` — `mailto:harryofer@gmail.com`
+- `VAPID_PUBLIC` / `VAPID_PRIVATE` — המפתחות שיצרת למעלה
+- `VAPID_SUBJECT` — `mailto:` ואחריו כתובת המייל שלך
 
 ## שלב 5 — פריסה
 ```bash

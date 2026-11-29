@@ -2,9 +2,14 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>מעקב משמרות | שכיר ישראלי</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Third-party code inlined below, each under its own licence:
+         Preact and preact/hooks - MIT, Copyright (c) 2015-present Jason Miller
+         htm - Apache-2.0, Copyright 2018 Google Inc.
+         Icons adapted from Feather - MIT, Copyright (c) Cole Bennett
+       The full notices are on legal.html#credits. -->
   <!-- preact + hooks + htm, inlined. Together ~16KB - far cheaper than three
        separate unpkg round-trips, which dominated cold start. -->
   <script>!function(n,t){"object"==typeof exports&&"undefined"!=typeof module?t(exports):"function"==typeof define&&define.amd?define(["exports"],t):t((n||self).preact={})}(this,function(n){var t,i,e,r,f,o,u,c,s,a,h,l,p,y,v,d,w="http://www.w3.org/2000/svg",_="http://www.w3.org/1999/xhtml",g=null,m=void 0,b={},k=[],x=/acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i,M=Array.isArray;function S(n,t){for(var i in t)n[i]=t[i];return n}function T(n){n&&n.parentNode&&n.parentNode.removeChild(n)}function $(n,i,e){var r,f,o,u={};for(o in i)"key"==o?r=i[o]:"ref"==o?f=i[o]:u[o]=i[o];if(arguments.length>2&&(u.children=arguments.length>3?t.call(arguments,2):e),"function"==typeof n&&n.defaultProps!=g)for(o in n.defaultProps)u[o]===m&&(u[o]=n.defaultProps[o]);return C(n,u,r,f,g)}function C(n,t,r,f,o){var u={type:n,props:t,key:r,ref:f,__k:g,__:g,__b:0,__e:g,__c:g,constructor:m,__v:o==g?++e:o,__i:-1,__u:0};return o==g&&i.vnode!=g&&i.vnode(u),u}function I(n){return n.children}function P(n,t){this.props=n,this.context=t}function j(n,t){if(t==g)return n.__?j(n.__,n.__i+1):g;for(var i;t<n.__k.length;t++)if((i=n.__k[t])!=g&&i.__e!=g)return i.__e;return"function"==typeof n.type?j(n):g}function A(n){if(n.__P&&n.__d){var t=n.__v,e=t.__e,r=[],f=[],o=S({},t);o.__v=t.__v+1,i.vnode&&i.vnode(o),E(n.__P,o,t,n.__n,n.__P.namespaceURI,32&t.__u?[e]:g,r,e==g?j(t):e,!!(32&t.__u),f),o.__v=t.__v,o.__.__k[o.__i]=o,J(r,o,f),t.__e=t.__=null,o.__e!=e&&H(o)}}function H(n){if((n=n.__)!=g&&n.__c!=g)return n.__e=n.__c.base=g,n.__k.some(function(t){if(t!=g&&t.__e!=g)return n.__e=n.__c.base=t.__e}),H(n)}function L(n){(!n.__d&&(n.__d=!0)&&f.push(n)&&!F.__r++||o!=i.debounceRendering)&&((o=i.debounceRendering)||u)(F)}function F(){try{for(var n,t=1;f.length;)f.length>t&&f.sort(c),n=f.shift(),t=f.length,A(n)}finally{f.length=F.__r=0}}function O(n,t,i,e,r,f,o,u,c,s,a){var h,l,p,y,v,d,w=e&&e.__k||k,_=t.length;for(c=z(i,t,w,c,_),h=0;h<_;h++)(p=i.__k[h])!=g&&(l=-1!=p.__i&&w[p.__i]||b,p.__i=h,d=E(n,p,l,r,f,o,u,c,s,a),y=p.__e,p.ref&&l.ref!=p.ref&&(l.ref&&R(l.ref,g,p),a.push(p.ref,p.__c||y,p)),v==g&&y!=g&&(v=y),4&p.__u?(c=N(p,c,n),l.__e&&(l.__e=g)):"function"==typeof p.type&&d!==m?c=d:y&&(c=y.nextSibling),p.__u&=-7);return i.__e=v,c}function z(n,t,i,e,r){var f,o,u,c,s,a=i.length,h=a,l=0;for(n.__k=new Array(r),f=0;f<r;f++)(o=t[f])!=g&&"boolean"!=typeof o&&"function"!=typeof o?("string"==typeof o||"number"==typeof o||"bigint"==typeof o||o.constructor==String?o=n.__k[f]=C(g,o,g,g,g):M(o)?o=n.__k[f]=C(I,{children:o},g,g,g):o.constructor===m&&o.__b>0?o=n.__k[f]=C(o.type,o.props,o.key,o.ref?o.ref:g,o.__v):n.__k[f]=o,c=f+l,o.__=n,o.__b=n.__b+1,s=o.__i=V(o,i,c,h),u=g,-1!=s&&(h--,(u=i[s])&&(u.__u|=2)),u==g||u.__v==g?(-1==s&&(r>a?l--:r<a&&l++),"function"!=typeof o.type&&(o.__u|=4)):s!=c&&(s==c-1?l--:s==c+1?l++:(s>c?l--:l++,o.__u|=4))):n.__k[f]=g;if(h)for(f=0;f<a;f++)(u=i[f])!=g&&0==(2&u.__u)&&(u.__e==e&&(e=j(u)),U(u,u));return e}function N(n,t,i){var e,r;if("function"==typeof n.type){for(e=n.__k,r=0;e&&r<e.length;r++)e[r]&&(e[r].__=n,t=N(e[r],t,i));return t}n.__e!=t&&(t&&n.type&&!t.parentNode&&(t=j(n)),t=i.insertBefore(n.__e,t||g));do{t=t&&t.nextSibling}while(t!=g&&8==t.nodeType);return t}function V(n,t,i,e){var r,f,o,u=n.key,c=n.type,s=t[i],a=s!=g&&0==(2&s.__u);if(s===g&&null==u||a&&u==s.key&&c==s.type)return i;if(e>(a?1:0))for(r=i-1,f=i+1;r>=0||f<t.length;)if((s=t[o=r>=0?r--:f++])!=g&&0==(2&s.__u)&&u==s.key&&c==s.type)return o;return-1}function q(n,t,i){"-"==t[0]?n.setProperty(t,i==g?"":i):n[t]=i==g?"":"number"!=typeof i||x.test(t)?i:i+"px"}function B(n,t,i,e,r){var f,o;n:if("style"==t)if("string"==typeof i)n.style.cssText=i;else{if("string"==typeof e&&(n.style.cssText=e=""),e)for(t in e)i&&t in i||q(n.style,t,"");if(i)for(t in i)e&&i[t]==e[t]||q(n.style,t,i[t])}else if("o"==t[0]&&"n"==t[1])f=t!=(t=t.replace(l,"$1")),o=t.toLowerCase(),t=o in n||"onFocusOut"==t||"onFocusIn"==t?o.slice(2):t.slice(2),n.l||(n.l={}),n.l[t+f]=i,i?e?i[h]=e[h]:(i[h]=p,n.addEventListener(t,f?v:y,f)):n.removeEventListener(t,f?v:y,f);else{if(r==w)t=t.replace(/xlink(H|:h)/,"h").replace(/sName$/,"s");else if("width"!=t&&"height"!=t&&"href"!=t&&"list"!=t&&"form"!=t&&"tabIndex"!=t&&"download"!=t&&"rowSpan"!=t&&"colSpan"!=t&&"role"!=t&&"popover"!=t&&t in n)try{n[t]=i==g?"":i;break n}catch(n){}"function"==typeof i||(i==g||!1===i&&"-"!=t[4]?n.removeAttribute(t):n.setAttribute(t,"popover"==t&&1==i?"":i))}}function D(n){return function(t){if(this.l){var e=this.l[t.type+n];if(t[a]==g)t[a]=p++;else if(t[a]<e[h])return;return e(i.event?i.event(t):t)}}}function E(n,t,e,r,f,o,u,c,s,a){var h,l,p,y,v,d,w,_,b,x,$,C,A,H,L,F,z=t.type;if(t.constructor!==m)return g;128&e.__u&&(s=!!(32&e.__u),o=[c=t.__e=e.__e]),(h=i.__b)&&h(t);n:if("function"==typeof z){l=u.length;try{if(b=t.props,x=z.prototype&&z.prototype.render,$=(h=z.contextType)&&r[h.__c],C=h?$?$.props.value:h.__:r,e.__c?_=(p=t.__c=e.__c).__=p.__E:(x?t.__c=p=new z(b,C):(t.__c=p=new P(b,C),p.constructor=z,p.render=W),$&&$.sub(p),p.state||(p.state={}),p.__n=r,y=p.__d=!0,p.__h=[],p._sb=[]),x&&p.__s==g&&(p.__s=p.state),x&&z.getDerivedStateFromProps!=g&&(p.__s==p.state&&(p.__s=S({},p.__s)),S(p.__s,z.getDerivedStateFromProps(b,p.__s))),v=p.props,d=p.state,p.__v=t,y)x&&z.getDerivedStateFromProps==g&&p.componentWillMount!=g&&p.componentWillMount(),x&&p.componentDidMount!=g&&p.__h.push(p.componentDidMount);else{if(x&&z.getDerivedStateFromProps==g&&b!==v&&p.componentWillReceiveProps!=g&&p.componentWillReceiveProps(b,C),t.__v==e.__v||!p.__e&&p.shouldComponentUpdate!=g&&!1===p.shouldComponentUpdate(b,p.__s,C)){t.__v!=e.__v&&(p.props=b,p.state=p.__s,p.__d=!1),t.__e=e.__e,t.__k=e.__k,t.__k.some(function(n){n&&(n.__=t)}),k.push.apply(p.__h,p._sb),p._sb=[],p.__h.length&&u.push(p),c=j(e);break n}p.componentWillUpdate!=g&&p.componentWillUpdate(b,p.__s,C),x&&p.componentDidUpdate!=g&&p.__h.push(function(){p.componentDidUpdate(v,d,w)})}if(p.context=C,p.props=b,p.__P=n,p.__e=!1,A=i.__r,H=0,x)p.state=p.__s,p.__d=!1,A&&A(t),h=p.render(p.props,p.state,p.context),k.push.apply(p.__h,p._sb),p._sb=[];else do{p.__d=!1,A&&A(t),h=p.render(p.props,p.state,p.context),p.state=p.__s}while(p.__d&&++H<25);p.state=p.__s,p.getChildContext!=g&&(r=S(S({},r),p.getChildContext())),x&&!y&&p.getSnapshotBeforeUpdate!=g&&(w=p.getSnapshotBeforeUpdate(v,d)),L=h!=g&&h.type===I&&h.key==g?K(h.props.children):h,c=O(n,M(L)?L:[L],t,e,r,f,o,u,c,s,a),p.base=t.__e,t.__u&=-161,p.__h.length&&u.push(p),_&&(p.__E=p.__=g)}catch(n){if(u.length=l,t.__v=g,s||o!=g){if(n.then){for(t.__u|=s?160:128;c&&8==c.nodeType&&c.nextSibling;)c=c.nextSibling;o!=g&&(o[o.indexOf(c)]=g),t.__e=c}else if(o!=g)for(F=o.length;F--;)T(o[F])}else t.__e=e.__e;t.__k==g&&(t.__k=e.__k||[]),n.then||G(t),i.__e(n,t,e)}}else o==g&&t.__v==e.__v?(t.__k=e.__k,t.__e=e.__e):c=t.__e=Q(e.__e,t,e,r,f,o,u,s,a);return(h=i.diffed)&&h(t),128&t.__u?void 0:c}function G(n){n&&(n.__c&&(n.__c.__e=!0),n.__k&&n.__k.some(G))}function J(n,t,e){for(var r=0;r<e.length;r++)R(e[r],e[++r],e[++r]);i.__c&&i.__c(t,n),n.some(function(t){try{n=t.__h,t.__h=[],n.some(function(n){n.call(t)})}catch(n){i.__e(n,t.__v)}})}function K(n){return"object"!=typeof n||n==g||n.__b>0?n:M(n)?n.map(K):n.constructor!==m?null:S({},n)}function Q(n,e,r,f,o,u,c,s,a){var h,l,p,y,v,d,k,x=r.props||b,S=e.props,$=e.type;if("svg"==$?o=w:"math"==$?o="http://www.w3.org/1998/Math/MathML":o||(o=_),u!=g)for(h=0;h<u.length;h++)if((v=u[h])&&"setAttribute"in v==!!$&&($?v.localName==$:3==v.nodeType)){n=v,u[h]=g;break}if(n==g){if($==g)return document.createTextNode(S);n=document.createElementNS(o,$,S.is&&S),s&&(i.__m&&i.__m(e,u),s=!1),u=g}if($==g)x===S||s&&n.data==S||(n.data=S);else{if(u="textarea"==$&&S.defaultValue!=g?g:u&&t.call(n.childNodes),!s&&u!=g)for(x={},h=0;h<n.attributes.length;h++)x[(v=n.attributes[h]).name]=v.value;for(h in x)v=x[h],"dangerouslySetInnerHTML"==h?p=v:"children"==h||h in S||"value"==h&&"defaultValue"in S||"checked"==h&&"defaultChecked"in S||B(n,h,g,v,o);for(h in S)v=S[h],"children"==h?y=v:"dangerouslySetInnerHTML"==h?l=v:"value"==h?d=v:"checked"==h?k=v:s&&"function"!=typeof v||x[h]===v||B(n,h,v,x[h],o);if(l)s||p&&(l.__html==p.__html||l.__html==n.innerHTML)||(n.innerHTML=l.__html),e.__k=[];else if(p&&(n.innerHTML=""),O("template"==e.type?n.content:n,M(y)?y:[y],e,r,f,"foreignObject"==$?_:o,u,c,u?u[0]:r.__k&&j(r,0),s,a),u!=g)for(h=u.length;h--;)T(u[h]);s&&"textarea"!=$||(h="value","progress"==$&&d==g?n.removeAttribute("value"):d!=m&&(d!==n[h]||"progress"==$&&!d||"option"==$&&d!=x[h])&&B(n,h,d,x[h],o),h="checked",k!=m&&k!=n[h]&&B(n,h,k,x[h],o))}return n}function R(n,t,e){try{if("function"==typeof n){var r="function"==typeof n.__u;r&&n.__u(),r&&t==g||(n.__u=n(t))}else n.current=t}catch(n){i.__e(n,e)}}function U(n,t,e){var r,f;if(i.unmount&&i.unmount(n),(r=n.ref)&&(r.current&&r.current!=n.__e||R(r,g,t)),(r=n.__c)!=g){if(r.componentWillUnmount)try{r.componentWillUnmount()}catch(n){i.__e(n,t)}r.base=r.__P=r.__n=g}if(r=n.__k)for(f=0;f<r.length;f++)r[f]&&U(r[f],t,e||"function"!=typeof n.type);e||T(n.__e),n.__c=n.__=n.__e=m}function W(n,t,i){return this.constructor(n,i)}function X(n,e,r){var f,o,u,c;e==document&&(e=document.documentElement),i.__&&i.__(n,e),o=(f="function"==typeof r)?g:r&&r.__k||e.__k,u=[],c=[],E(e,n=(!f&&r||e).__k=$(I,g,[n]),o||b,b,e.namespaceURI,!f&&r?[r]:o?g:e.firstChild?t.call(e.childNodes):g,u,!f&&r?r:o?o.__e:e.firstChild,f,c),J(u,n,c),n.props.children=g}t=k.slice,i={__e:function(n,t,i,e){for(var r,f,o;t=t.__;)if((r=t.__c)&&!r.__)try{if((f=r.constructor)&&f.getDerivedStateFromError!=g&&(r.setState(f.getDerivedStateFromError(n)),o=r.__d),r.componentDidCatch!=g&&(r.componentDidCatch(n,e||{}),o=r.__d),o)return r.__E=r}catch(t){n=t}throw n}},e=0,r=function(n){return n!=g&&n.constructor===m},P.prototype.setState=function(n,t){var i;i=this.__s!=g&&this.__s!=this.state?this.__s:this.__s=S({},this.state),"function"==typeof n&&(n=n(S({},i),this.props)),n&&S(i,n),n!=g&&this.__v&&(t&&this._sb.push(t),L(this))},P.prototype.forceUpdate=function(n){this.__v&&(this.__e=!0,n&&this.__h.push(n),L(this))},P.prototype.render=I,f=[],u="function"==typeof Promise?Promise.prototype.then.bind(Promise.resolve()):setTimeout,c=function(n,t){return n.__v.__b-t.__v.__b},F.__r=0,s=Math.random().toString(8),a="__d"+s,h="__a"+s,l=/(PointerCapture)$|Capture$/i,p=0,y=D(!1),v=D(!0),d=0,n.Component=P,n.Fragment=I,n.cloneElement=function(n,i,e){var r,f,o,u,c=S({},n.props);for(o in n.type&&n.type.defaultProps&&(u=n.type.defaultProps),i)"key"==o?r=i[o]:"ref"==o?f=i[o]:c[o]=i[o]===m&&u!=m?u[o]:i[o];return arguments.length>2&&(c.children=arguments.length>3?t.call(arguments,2):e),C(n.type,c,r||n.key,f||n.ref,g)},n.createContext=function(n){function t(n){var i,e;return this.getChildContext||(i=new Set,(e={})[t.__c]=this,this.getChildContext=function(){return e},this.componentWillUnmount=function(){i=g},this.shouldComponentUpdate=function(n){this.props.value!=n.value&&i.forEach(function(n){n.__e=!0,L(n)})},this.sub=function(n){i.add(n);var t=n.componentWillUnmount;n.componentWillUnmount=function(){i&&i.delete(n),t&&t.call(n)}}),n.children}return t.__c="__cC"+d++,t.__=n,t.Provider=t.__l=(t.Consumer=function(n,t){return n.children(t)}).contextType=t,t},n.createElement=$,n.createRef=function(){return{current:g}},n.h=$,n.hydrate=function n(t,i){X(t,i,n)},n.isValidElement=r,n.options=i,n.render=X,n.toChildArray=function n(t,i){return i=i||[],t==g||"boolean"==typeof t||(M(t)?t.some(function(t){n(t,i)}):i.push(t)),i}});
@@ -110,8 +115,8 @@
     /* overflow-x:hidden on body forces overflow-y:auto, which makes body a
        scroll container and stops the sticky header from pinning. clip keeps
        the horizontal guard without creating one. */
-    html { touch-action:pan-x pan-y; overflow-x:hidden; }
-    body { touch-action:pan-x pan-y; overflow-x:clip; }
+    html { touch-action:pan-x pan-y pinch-zoom; overflow-x:hidden; }
+    body { touch-action:pan-x pan-y pinch-zoom; overflow-x:clip; }
     /* iOS date/time fields: normalize to match regular inputs (kills intrinsic width overflow) */
     input[type=date], input[type=time], input[type=month] {
       -webkit-appearance:none; appearance:none; min-width:0; min-height:2.4rem; text-align:center;
@@ -485,6 +490,29 @@
     .bg-white.shadow-sm { box-shadow: 0 1px 3px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04); }
     .dark .bg-white.shadow-sm { box-shadow: 0 1px 3px rgba(0,0,0,.4); }
     button:active { transform: scale(.98); }
+
+    /* ── Accessibility ─────────────────────────────────────────
+       Pinch-zoom is allowed (see touch-action above and the viewport tag), so
+       text can be enlarged. iOS zooms into any field smaller than 16px when it
+       is focused and does not zoom back out, so fields are 16px on touch. */
+    @media (pointer:coarse){
+      input:not([type=checkbox]):not([type=radio]), select, textarea { font-size:16px !important; }
+    }
+    :focus-visible { outline:2px solid #1D4ED8; outline-offset:2px; }
+    .dark :focus-visible { outline-color:#93C5FD; }
+    [role=dialog]:focus { outline:none; }
+    .file-drop:focus-within { outline:2px solid #1D4ED8; outline-offset:2px; }
+    .skip-link { position:absolute; right:8px; top:-60px; z-index:100; background:#1D4ED8; color:#fff;
+      padding:8px 14px; border-radius:8px; font-size:14px; font-weight:600; }
+    .skip-link:focus { top:8px; }
+    @media (prefers-reduced-motion: reduce){
+      *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important;
+        transition-duration:.01ms !important; scroll-behavior:auto !important; }
+    }
+    /* Three pairings measured just under the 4.5:1 minimum for small text */
+    .text-emerald-600, .text-emerald-700 { color:#0C7272 !important; }
+    body:not(.dark) .bg-gray-100.text-gray-500, body:not(.dark) .bg-gray-100 .text-gray-500 { color:#5B6472 !important; }
+    .bg-violet-500 { background-color:#7C3AED !important; }
   </style>
 </head>
 <body class="bg-slate-50 min-h-screen">
@@ -520,7 +548,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.6';
+const APP_VERSION = '5.7';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -873,29 +901,54 @@ function Icon({name,size,class:cls}){
 
 // ── Modal ────────────────────────────────────────────────────
 function Modal({title, onClose, children}) {
+  const boxRef=useRef(null);
   useEffect(()=>{
     const h = e => { if(e.key==='Escape') onClose(); };
     window.addEventListener('keydown',h);
     return ()=>window.removeEventListener('keydown',h);
   },[onClose]);
+  // Keyboard focus moves into the dialog, stays inside it while it is open, and
+  // goes back to whatever opened it. The box itself takes the first focus, not
+  // a field, so opening a dialog on a phone does not throw the keyboard up.
+  useEffect(()=>{
+    const box=boxRef.current, prev=document.activeElement;
+    if(!box) return;
+    const items=()=>[...box.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')]
+      .filter(el=>!el.disabled&&el.offsetParent!==null);
+    box.focus();
+    const trap=e=>{
+      if(e.key!=='Tab') return;
+      const f=items(); if(!f.length){ e.preventDefault(); return; }
+      const first=f[0], last=f[f.length-1], cur=document.activeElement;
+      if(e.shiftKey&&(cur===first||cur===box)){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey&&cur===last){ e.preventDefault(); first.focus(); }
+    };
+    box.addEventListener('keydown',trap);
+    return ()=>{ box.removeEventListener('keydown',trap); try{ prev&&prev.focus&&prev.focus(); }catch(e){} };
+  },[]);
   return html`
     <div class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-3"
       onClick=${e=>e.target===e.currentTarget&&onClose()}>
-      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto fade">
+      <div ref=${boxRef} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1"
+        class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto fade">
         <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white rounded-t-2xl z-10">
           <h2 class="font-bold text-gray-800">${title}</h2>
-          <button onClick=${onClose} class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 text-xl">×</button>
+          <button onClick=${onClose} aria-label="סגור" class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 text-xl">×</button>
         </div>
         <div class="p-5">${children}</div>
       </div>
     </div>`;
 }
 
+// A block that reacts to a tap also has to react to Enter and Space
+const kb = fn => ({role:'button', tabIndex:0,
+  onKeyDown:e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); fn(); } }});
+
 // ── ColorPicker ──────────────────────────────────────────────
 function ColorPicker({value, onChange}) {
   return html`<div><div class="flex flex-wrap gap-2">
     ${GCAL_COLORS.map(c=>html`
-      <button key=${c.hex} onClick=${()=>onChange(c.hex)} title=${c.name} aria-label=${c.name}
+      <button key=${c.hex} onClick=${()=>onChange(c.hex)} title=${c.name} aria-label=${c.name} aria-pressed=${value===c.hex}
         class=${'swatch'+(value===c.hex?' on':'')}
         style=${{backgroundColor:c.hex}}/>`)}
   </div>
@@ -1510,7 +1563,11 @@ function CalendarView({year,month,shifts,jobs,onDayClick,onShiftClick,onRangeSel
            unconfirmed?'border-amber-300 bg-amber-50/60 ':
            'border-transparent hover:border-gray-200 hover:bg-gray-50 ')+
           (isPast&&!isT&&!inDrag&&!unconfirmed?'bg-gray-50/40':'');
+        const dayLabel=day+' ב'+MONTHS[month]
+          +(ds2.length?', '+ds2.map(s=>{const j=findJob(jobs,s.jobId);return (j&&j.name)||'משמרת';}).join(', '):', אין משמרות')
+          +(unconfirmed?', לא אושרה הגעה':'')+(isT?', היום':'');
         return html`<div key=${day} dir="rtl" class=${cls} data-date=${ds}
+          ...${kb(()=>onDayClick(ds))} aria-label=${dayLabel}
           onMouseDown=${e=>{
             if(tRef.current.isTouch) return;
             e.preventDefault();
@@ -1851,8 +1908,8 @@ function JobsPage({jobs,setJobs,shifts,setShifts}) {
               </div>
             </div>
             <div class="flex gap-1">
-              <button onClick=${()=>setModal(job.id)} class="p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-500"><${Icon} name="pencil" size=${15}/></button>
-              <button onClick=${()=>del(job.id)}      class="p-1.5 rounded hover:bg-red-50  text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${15}/></button>
+              <button onClick=${()=>setModal(job.id)} aria-label=${'ערוך את '+job.name} class="p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-500"><${Icon} name="pencil" size=${15}/></button>
+              <button onClick=${()=>del(job.id)}      aria-label=${'מחק את '+job.name} class="p-1.5 rounded hover:bg-red-50  text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${15}/></button>
             </div>
           </div>
         </div>`)}
@@ -1949,8 +2006,8 @@ function DayModal({date,shifts,jobs,onEditShift,onDeleteShift,onAddShift,onToggl
                 </div>
               </div>
               <div class="flex gap-1 flex-shrink-0">
-                <button onClick=${()=>onEditShift(s)}    class="p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-500"><${Icon} name="pencil" size=${15}/></button>
-                <button onClick=${()=>onDeleteShift(s.id)} class="p-1.5 rounded hover:bg-red-50  text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${15}/></button>
+                <button onClick=${()=>onEditShift(s)}    aria-label="ערוך משמרת" class="p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-500"><${Icon} name="pencil" size=${15}/></button>
+                <button onClick=${()=>onDeleteShift(s.id)} aria-label="מחק משמרת" class="p-1.5 rounded hover:bg-red-50  text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${15}/></button>
               </div>
             </div>
             <button onClick=${()=>onToggleArrived&&onToggleArrived(s)}
@@ -2035,7 +2092,8 @@ function UnconfirmedPanel({shifts,jobs,onMarkArrived,onNotArrived,onOpenDay}) {
             class=${'flex items-center gap-2 rounded-lg p-2 border transition-colors '+(on?'bg-amber-100 border-amber-300':'bg-white border-amber-100')}>
             <input type="checkbox" checked=${on} onChange=${()=>toggle(s.id)} class="w-4 h-4 rounded flex-shrink-0"/>
             <div class="w-1 h-7 rounded-full flex-shrink-0" style=${{backgroundColor:(job&&job.color)||'#9CA3AF'}}/>
-            <div class="flex-1 min-w-0 cursor-pointer" onClick=${()=>onOpenDay&&onOpenDay(s.date)}>
+            <div class="flex-1 min-w-0 cursor-pointer" onClick=${()=>onOpenDay&&onOpenDay(s.date)}
+              ...${kb(()=>onOpenDay&&onOpenDay(s.date))}>
               <div class="text-xs font-medium text-gray-800 truncate">${(job&&job.name)||'לא ידוע'}</div>
               <div class="text-[11px] text-gray-400">
                 ${new Date(s.date+'T12:00:00').toLocaleDateString('he-IL',{weekday:'short',day:'numeric',month:'long'})}
@@ -2180,8 +2238,8 @@ function ShiftsPage({shifts,setShifts,jobs}) {
               </div>
               <div class="flex items-center gap-1 flex-shrink-0">
                 <span class="font-bold text-emerald-600">${fmt(tot)}</span>
-                <button onClick=${()=>setModal(s)} class="p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-500"><${Icon} name="pencil" size=${15}/></button>
-                <button onClick=${()=>del(s.id)}   class="p-1.5 rounded hover:bg-red-50  text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${15}/></button>
+                <button onClick=${()=>setModal(s)} aria-label="ערוך משמרת" class="p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-500"><${Icon} name="pencil" size=${15}/></button>
+                <button onClick=${()=>del(s.id)}   aria-label="מחק משמרת" class="p-1.5 rounded hover:bg-red-50  text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${15}/></button>
               </div>
             </div>
           </div>`;
@@ -2788,7 +2846,7 @@ function CalcPage({shifts,jobs,settings,setSettings}) {
       <div class="flex items-center justify-between mb-2">
         <span class="text-sm font-medium text-gray-700">נקודות זיכוי</span>
         <div class="flex items-center gap-2">
-          <input type="number" step="0.25" min="0" max="15" value=${settings.creditPoints}
+          <input type="number" step="0.25" min="0" max="15" aria-label="נקודות זיכוי (מס הכנסה)" value=${settings.creditPoints}
             onChange=${e=>setSettings(s=>({...s,creditPoints:+e.target.value||0}))}
             class="w-20 border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-blue-300"/>
           <span class="text-xs text-gray-400">= ₪${Math.round(settings.creditPoints*CVAL)}/חודש</span>
@@ -3015,7 +3073,11 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
         </label>`
       : html`<button onClick=${connect}
           class="w-full bg-blue-500 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-600 transition-colors">
-          <${Icon} name="login" size=${14}/> חבר חשבון Google</button>`}
+          <${Icon} name="login" size=${14}/> חבר חשבון Google</button>
+        <p class="text-[11px] text-gray-500 leading-5 mt-2">
+          בחיבור החשבון, הגיבוי, התלושים והחשבוניות נשמרים ב-Google Drive שלך, והמשמרות נכתבות ליומן שלך.
+          המידע לא מגיע לשום שרת אחר. פרטים ב<a href="./legal.html#privacy" class="text-blue-600 underline">מדיניות הפרטיות</a>.
+        </p>`}
     ${status&&html`<div class=${'text-xs text-center py-1.5 px-3 rounded-lg '+(status.includes('שגיאה')?'bg-red-50 text-red-600':'bg-blue-50 text-blue-700')}>
       ${status}</div>`}
   </div>`;
@@ -3424,11 +3486,11 @@ function ExpensesPage({expenses,setExpenses,jobs,shifts,setTab,settings}) {
                 ${x.driveLink&&html`<a href=${x.driveLink} target="_blank" rel="noopener noreferrer"
                   class="flex-shrink-0 p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-500" title="צפה בחשבונית"><${Icon} name="external" size=${15}/></a>`}
                 <button onClick=${()=>startEdit(x)} title="ערוך"
-                  class="flex-shrink-0 p-1.5 rounded text-gray-400 hover:bg-blue-50 hover:text-blue-500"><${Icon} name="pencil" size=${15}/></button>
+                  aria-label="ערוך הוצאה" class="flex-shrink-0 p-1.5 rounded text-gray-400 hover:bg-blue-50 hover:text-blue-500"><${Icon} name="pencil" size=${15}/></button>
                 <button onClick=${()=>toggleReimbursed(x.id)}
                   class=${'flex-shrink-0 p-1.5 rounded '+(x.reimbursed?'text-emerald-600 hover:bg-emerald-50':'text-gray-400 hover:bg-emerald-50 hover:text-emerald-600')}
                   title=${x.reimbursed?'בטל סימון החזר':'סמן שהוחזר'}><${Icon} name="check" size=${15}/></button>
-                <button onClick=${()=>del(x)} class="flex-shrink-0 p-1.5 rounded text-gray-400 hover:bg-red-50 hover:text-red-500"><${Icon} name="trash" size=${15}/></button>`}
+                <button onClick=${()=>del(x)} aria-label="מחק הוצאה" class="flex-shrink-0 p-1.5 rounded text-gray-400 hover:bg-red-50 hover:text-red-500"><${Icon} name="trash" size=${15}/></button>`}
           </div>`;
         })}
       </div>`)}
@@ -3706,11 +3768,11 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
         <div>
           <label class="block text-xs font-medium text-gray-500 mb-1">חודש התלוש</label>
           <div class="grid grid-cols-2 gap-2">
-            <select value=${month.slice(5,7)} onChange=${e=>setMonth(month.slice(0,4)+'-'+e.target.value)}
+            <select aria-label="חודש התלוש" value=${month.slice(5,7)} onChange=${e=>setMonth(month.slice(0,4)+'-'+e.target.value)}
               class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
               ${MONTHS.map((l,i)=>{const v=String(i+1).padStart(2,'0');return html`<option key=${v} value=${v}>${l}</option>`;})}
             </select>
-            <select value=${month.slice(0,4)} onChange=${e=>setMonth(e.target.value+'-'+month.slice(5,7))}
+            <select aria-label="שנת התלוש" value=${month.slice(0,4)} onChange=${e=>setMonth(e.target.value+'-'+month.slice(5,7))}
               class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
               ${Array.from({length:6},(_,i)=>{const y=String(new Date().getFullYear()-4+i);return html`<option key=${y} value=${y}>${y}</option>`;})}
             </select>
@@ -3734,10 +3796,10 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
             שורות ההחזרים נכתבות ונמחקות לבד לפי הסימון · מה שתכתוב בעצמך יישאר</div>`}
         </div>
         ${token?html`
-        <label class="block border-2 border-dashed border-gray-200 rounded-xl p-5 text-center cursor-pointer hover:border-blue-300 hover:bg-blue-50 transition-colors">
+        <label class="file-drop block border-2 border-dashed border-gray-200 rounded-xl p-5 text-center cursor-pointer hover:border-blue-300 hover:bg-blue-50 transition-colors">
           <div class=${'flex justify-center mb-2 '+(file?'text-emerald-500':'text-gray-300')}><${Icon} name=${file?'check':'upload'} size=${30}/></div>
           <div class="text-sm text-gray-600 truncate px-2">${file?file.name:'לחץ לבחירת תמונה או PDF'}</div>
-          <input type="file" accept="image/*,.pdf" onChange=${e=>setFile(e.target.files[0]||null)} class="hidden"/>
+          <input type="file" accept="image/*,.pdf" onChange=${e=>setFile(e.target.files[0]||null)} class="sr-only"/>
         </label>`:html`
         <div class="bg-amber-50 border border-amber-100 rounded-xl p-4 text-sm text-amber-700 text-center space-y-3">
           <div class="flex justify-center text-amber-400"><${Icon} name="lock" size=${30}/></div>
@@ -3793,9 +3855,9 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
                     ? html`<span class="flex-shrink-0 bg-emerald-50 text-emerald-700 rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1"><${Icon} name="check" size=${13}/> שולם</span>`
                     : html`<a href=${safeUrl(p.driveLink)||'#'} target="_blank" rel="noopener noreferrer"
                     class="flex-shrink-0 bg-blue-50 text-blue-600 rounded-lg px-3 py-1.5 text-xs font-semibold hover:bg-blue-100 transition-colors flex items-center gap-1"><${Icon} name="eye" size=${13}/> צפה</a>`}
-                  <button onClick=${()=>startEdit(p)} title="ערוך הערות והחזרים"
+                  <button onClick=${()=>startEdit(p)} title="ערוך הערות והחזרים" aria-label="ערוך הערות והחזרים"
                     class="flex-shrink-0 p-1.5 rounded-lg hover:bg-blue-50 text-gray-400 hover:text-blue-500"><${Icon} name="pencil" size=${16}/></button>
-                  <button onClick=${()=>del(p)} title="מחק תלוש" class="flex-shrink-0 p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${16}/></button>
+                  <button onClick=${()=>del(p)} title="מחק תלוש" aria-label="מחק תלוש" class="flex-shrink-0 p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${16}/></button>
                 </div>
                 ${!!(p.notes||(p.unpaidExpenseIds&&p.unpaidExpenseIds.length))&&html`
                   <div class="px-3 pb-3 -mt-1 space-y-1">
@@ -3967,7 +4029,7 @@ function SettingsPage({settings,setSettings,jobs,shifts,setJobs,setShifts,paysli
           <div class="text-sm text-gray-700">נקודות זיכוי (מס הכנסה)</div>
           <div class="text-xs text-gray-400">רווק/ה: 2.25 · ילד ראשון: +2.5 · עולה: +3</div>
         </div>
-        <input type="number" step="0.25" min="0" max="15" value=${settings.creditPoints}
+        <input type="number" step="0.25" min="0" max="15" aria-label="נקודות זיכוי (מס הכנסה)" value=${settings.creditPoints}
           onChange=${e=>setSettings(s=>({...s,creditPoints:+e.target.value||0}))}
           class="w-20 border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-blue-300"/>
       </div>
@@ -4062,7 +4124,11 @@ function SettingsPage({settings,setSettings,jobs,shifts,setJobs,setShifts,paysli
         ${!pushOn
           ? html`<button onClick=${enablePush} disabled=${pushBusy||!pushUrl}
               class="w-full bg-blue-500 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-600 disabled:opacity-50">
-              ${pushBusy?'...':'הפעל התראות רקע'}</button>`
+              ${pushBusy?'...':'הפעל התראות רקע'}</button>
+            <p class="text-[11px] text-gray-500 leading-5 mt-2">
+              בהפעלה נשלחים לשרת ההתראות מזהה ההתראות של המכשיר, הגדרות התזכורת ותאריכי המשמרות ל-90 הימים הקרובים.
+              שכר ושמות משרות לא נשלחים. פרטים ב<a href="./legal.html#privacy" class="text-blue-600 underline">מדיניות הפרטיות</a>.
+            </p>`
           : html`<div class="grid grid-cols-2 gap-2">
               <button onClick=${testPush} disabled=${pushBusy}
                 class="bg-emerald-500 text-white py-2 rounded-lg text-sm font-semibold hover:bg-emerald-600 disabled:opacity-50">שלח בדיקה</button>
@@ -4101,6 +4167,12 @@ function SettingsPage({settings,setSettings,jobs,shifts,setJobs,setShifts,paysli
     <div class="text-center text-xs text-gray-400 py-2 leading-5">
       הנתונים שמורים במכשיר וב-Google Drive.<br/>חישובי המס הם הערכות ואינם מהווים ייעוץ מקצועי.
     </div>
+
+    <nav aria-label="מידע משפטי" class="text-center text-xs leading-7 text-gray-500">
+      ${[['privacy','מדיניות פרטיות'],['terms','תנאי שימוש'],['cookies','עוגיות ואחסון'],['accessibility','הצהרת נגישות']].map(([id,l],i)=>html`
+        ${i>0&&html`<span aria-hidden="true"> · </span>`}
+        <a key=${id} href=${'./legal.html#'+id} class="text-blue-600 underline">${l}</a>`)}
+    </nav>
 
     <div class="text-center text-[11px] text-gray-400 pb-2">
       גרסה ${APP_VERSION}
@@ -4263,6 +4335,7 @@ function App() {
   const TABS=[{id:'dashboard',label:'דשבורד',icon:'dashboard'},{id:'shifts',label:'משמרות',icon:'calendar'},{id:'expenses',label:'הוצאות',icon:'wallet'},{id:'payslips',label:'תלושים',icon:'receipt'},{id:'jobs',label:'משרות',icon:'briefcase'},{id:'settings',label:'הגדרות',icon:'settings'}];
 
   return html`<div class=${'min-h-screen bg-slate-50 '+(darkMode?'dark':'')}>
+    <a href="#main" class="skip-link">דלג לתוכן</a>
     <header ref=${hdrRef} class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
       <div class="max-w-2xl mx-auto px-4">
         <div class="flex items-center justify-between py-3">
@@ -4276,18 +4349,18 @@ function App() {
           <div class="flex items-center gap-3">
             <button onClick=${togglePrivacy}
               class=${'rounded-lg p-2 transition-colors text-gray-500 '+(privacy?'bg-blue-50 text-blue-600':'hover:bg-gray-100')}
-              title=${privacy?'הצג סכומים':'הסתר סכומים (מצב פרטיות)'}>
+              title=${privacy?'הצג סכומים':'הסתר סכומים (מצב פרטיות)'} aria-label=${privacy?'הצג סכומים':'הסתר סכומים'} aria-pressed=${privacy}>
               <${Icon} name=${privacy?'eyeOff':'eye'} size=${18}/></button>
             <button onClick=${toggleDark}
               class=${'rounded-lg p-2 transition-colors text-gray-500 '+(darkMode?'bg-blue-50 text-blue-600':'hover:bg-gray-100')}
-              title=${darkMode?'עבור למצב בהיר':'עבור למצב כהה'}>
+              title=${darkMode?'עבור למצב בהיר':'עבור למצב כהה'} aria-label=${darkMode?'עבור למצב בהיר':'עבור למצב כהה'}>
               <${Icon} name=${darkMode?'sun':'moon'} size=${18}/></button>
-            <img src="./icon.jpg" alt="לוגו" class="w-9 h-9 rounded-lg object-cover shadow-sm"/>
+            <img src="./icon.jpg" alt="לוגו מעקב משמרות" class="w-9 h-9 rounded-lg object-cover shadow-sm"/>
           </div>
         </div>
-        <nav class="flex -mb-px">
+        <nav class="flex -mb-px" aria-label="ניווט ראשי">
           ${TABS.map(t=>html`
-            <button key=${t.id} onClick=${()=>setTab(t.id)}
+            <button key=${t.id} onClick=${()=>setTab(t.id)} aria-current=${tab===t.id?'page':null}
               class=${'flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5 py-2 border-b-2 transition-colors sm:flex-row sm:gap-1.5 sm:py-2.5 '+(tab===t.id?'border-blue-500 text-blue-600':'border-transparent text-gray-500 hover:text-gray-700')}>
               <${Icon} name=${t.icon} size=${16}/>
               <span class="text-[10px] leading-none font-semibold truncate max-w-full sm:text-xs">${t.label}</span>
@@ -4295,7 +4368,7 @@ function App() {
         </nav>
       </div>
     </header>
-    <main class="max-w-2xl mx-auto px-4 py-5">
+    <main id="main" tabindex="-1" class="max-w-2xl mx-auto px-4 py-5" style=${{outline:'none'}}>
       <div class="fade">
         ${tab==='dashboard'&&html`<${DashboardPage} shifts=${shifts} setShifts=${setShifts} jobs=${jobs} settings=${settings} payslips=${payslips} expenses=${expenses} setTab=${setTab}/>`}
         ${tab==='shifts'   &&html`<${ShiftsPage}    shifts=${shifts} setShifts=${setShifts} jobs=${jobs}/>`}
@@ -4309,6 +4382,48 @@ function App() {
 }
 
 render(html`<${App}/>`, document.getElementById('root'));
+
+// ── Accessibility: tie each visible label to its field ───────
+// Labels here sit beside their field rather than around it, which reads fine
+// on screen but leaves a screen reader with an unnamed input. Rather than
+// thread an id through every form, one pass pairs a label with the first field
+// that follows it in the same block, and runs again whenever the page changes.
+// A field already claimed by a nearer label is left to that label.
+(function(){
+  const root=document.getElementById('root');
+  if(!root||!window.MutationObserver) return;
+  const FIELDS='input:not([type=hidden]),select,textarea';
+  let seq=0, queued=false;
+  const depth=el=>{ let n=0; for(let e=el;e;e=e.parentElement) n++; return n; };
+  const pass=()=>{
+    queued=false;
+    const labels=[...root.querySelectorAll('label')].filter(l=>!l.querySelector(FIELDS));
+    labels.sort((a,b)=>depth(b)-depth(a));          // innermost first
+    const taken=new Set();
+    labels.forEach(l=>{
+      const box=l.parentElement;
+      const f=box&&[...box.querySelectorAll(FIELDS)].find(x=>!taken.has(x)&&!x.closest('label')
+        &&(l.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));
+      if(!f){ if(l.dataset.tied){ l.removeAttribute('for'); delete l.dataset.tied; } return; }
+      taken.add(f);
+      if(!f.id) f.id='fld-'+(++seq);
+      if(l.htmlFor!==f.id){ l.htmlFor=f.id; l.dataset.tied='1'; }
+    });
+    // A field with no label at all is usually captioned by the short text
+    // right before it ("תקופה", "כמה ימים לפני") - use that as its name.
+    root.querySelectorAll(FIELDS).forEach(f=>{
+      if(f.closest('label')||f.hasAttribute('aria-labelledby')) return;
+      if(f.hasAttribute('aria-label')&&!f.dataset.named) return;
+      if(f.id&&root.querySelector('label[for="'+f.id+'"]')) return;
+      const prev=f.previousElementSibling;
+      const txt=prev&&!prev.matches(FIELDS+',button,a')?prev.textContent.trim().replace(/\s+/g,' '):'';
+      if(txt&&txt.length<=60&&f.getAttribute('aria-label')!==txt){ f.setAttribute('aria-label',txt); f.dataset.named='1'; }
+    });
+  };
+  const queue=()=>{ if(!queued){ queued=true; requestAnimationFrame(pass); } };
+  new MutationObserver(queue).observe(root,{childList:true,subtree:true});
+  pass();
+})();
 // The app is on screen - the boot screen has done its job
 (function(){ const b=document.getElementById('boot'); if(b) b.remove(); })();
 </script>

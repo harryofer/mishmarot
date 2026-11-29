@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>פרטיות, תנאי שימוש ונגישות | מעקב משמרות</title>
+  <meta name="description" content="מדיניות הפרטיות, תנאי השימוש, מדיניות העוגיות והצהרת הנגישות של האפליקציה מעקב משמרות.">
+  <link rel="icon" href="./icon.jpg">
+  <meta name="theme-color" content="#1D4ED8">
+  <script>
+    // Follow the app's own dark-mode setting, so the page matches what was just left
+    try{ var st=JSON.parse(localStorage.getItem('sw_settings')||'null');
+      if(st&&st.darkMode) document.documentElement.className='dark'; }catch(e){}
+  </script>
+  <style>
+    :root { --bg:#F8FAFC; --card:#FFFFFF; --text:#1E293B; --muted:#475569; --line:#E2E8F0;
+            --link:#1D4ED8; --accent:#1D4ED8; --note-bg:#EFF6FF; --note-line:#BFDBFE; }
+    html.dark { --bg:#0E1621; --card:#16202C; --text:#E2E8F0; --muted:#A7B8CA; --line:#2A3847;
+            --link:#93C5FD; --accent:#60A5FA; --note-bg:#132238; --note-line:#274566; color-scheme:dark; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; scroll-padding-top:16px; }
+    body { margin:0; background:var(--bg); color:var(--text);
+      font-family:'Segoe UI',Arial,'Noto Sans Hebrew',sans-serif; font-size:16px; line-height:1.75; }
+    .wrap { max-width:760px; margin:0 auto; padding:20px 16px 56px; }
+    a { color:var(--link); }
+    a:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
+    .skip { position:absolute; right:8px; top:-60px; background:var(--accent); color:#fff; padding:8px 14px;
+      border-radius:8px; font-weight:600; text-decoration:none; }
+    .skip:focus { top:8px; }
+    header.top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+    .back { display:inline-block; background:var(--accent); color:#fff; text-decoration:none; font-weight:600;
+      padding:9px 16px; border-radius:10px; font-size:15px; }
+    html.dark .back, html.dark .skip { color:#0E1621; }
+    h1 { font-size:1.6rem; line-height:1.3; margin:0; }
+    h2 { font-size:1.3rem; line-height:1.35; margin:0 0 10px; padding-top:6px; }
+    h3 { font-size:1.05rem; margin:22px 0 6px; }
+    p, li { color:var(--text); }
+    .muted { color:var(--muted); font-size:.92rem; }
+    nav.toc { margin:14px 0 20px; }
+    nav.toc ul { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
+    nav.toc a { display:block; padding:7px 14px; border:1px solid var(--line); border-radius:999px;
+      background:var(--card); text-decoration:none; font-size:.93rem; font-weight:600; }
+    section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 20px 12px; margin-bottom:16px; }
+    .note { background:var(--note-bg); border:1px solid var(--note-line); border-radius:12px; padding:12px 16px; margin:12px 0; }
+    .note p { margin:4px 0; }
+    ul { padding-right:22px; margin:8px 0 14px; }
+    li { margin-bottom:5px; }
+    .tbl { overflow-x:auto; margin:10px 0 16px; }
+    table { border-collapse:collapse; width:100%; font-size:.93rem; }
+    th, td { border:1px solid var(--line); padding:8px 10px; text-align:right; vertical-align:top; }
+    th { background:var(--bg); font-weight:700; }
+    code { direction:ltr; unicode-bidi:embed; font-size:.88em; background:var(--bg); border:1px solid var(--line);
+      border-radius:5px; padding:1px 5px; }
+    details { margin:8px 0 14px; }
+    summary { cursor:pointer; font-weight:600; }
+    pre { direction:ltr; text-align:left; white-space:pre-wrap; font-size:.8rem; line-height:1.5; background:var(--bg);
+      border:1px solid var(--line); border-radius:10px; padding:12px; overflow-x:auto; }
+    footer { text-align:center; margin-top:22px; }
+    @media (prefers-reduced-motion: reduce){ html { scroll-behavior:auto; } }
+  </style>
+</head>
+<body>
+<a class="skip" href="#content">דלג לתוכן</a>
+<div class="wrap">
+  <header class="top">
+    <h1>פרטיות, תנאי שימוש ונגישות</h1>
+    <a class="back" href="./">חזרה לאפליקציה</a>
+  </header>
+  <p class="muted">האפליקציה "מעקב משמרות" · עודכן לאחרונה: 29 בנובמבר 2026</p>
+
+  <nav class="toc" aria-label="תוכן העמוד">
+    <ul>
+      <li><a href="#privacy">מדיניות פרטיות</a></li>
+      <li><a href="#terms">תנאי שימוש</a></li>
+      <li><a href="#cookies">עוגיות ואחסון מקומי</a></li>
+      <li><a href="#accessibility">הצהרת נגישות</a></li>
+      <li><a href="#contact">מי מפעיל ויצירת קשר</a></li>
+      <li><a href="#credits">רישיונות וקרדיטים</a></li>
+    </ul>
+  </nav>
+
+  <main id="content">
+
+  <div class="note" role="note">
+    <p><strong>בקצרה:</strong> הנתונים שלך נשמרים במכשיר שלך. מפעיל האפליקציה לא רואה אותם, לא אוסף אותם ולא שומר אותם.</p>
+    <p>האפליקציה ניתנת בחינם. אין בה פרסומות, אין מעקב ואין רכישות.</p>
+    <p>חישובי השכר והמס הם הערכה בלבד, ואינם ייעוץ מקצועי.</p>
+  </div>
+
+  <!-- ─────────────────────────────── פרטיות ─────────────────────────────── -->
+  <section id="privacy" aria-labelledby="h-privacy">
+    <h2 id="h-privacy">מדיניות פרטיות</h2>
+
+    <h3>איפה המידע שלך נמצא</h3>
+    <p>האפליקציה פועלת כולה בדפדפן שלך. אין בה הרשמה, אין חשבון משתמש, ואין לה שרת שמקבל את הנתונים שאתה מזין.</p>
+    <p>כל מה שאתה מזין נשמר באחסון המקומי של הדפדפן, במכשיר שבו אתה משתמש:</p>
+    <ul>
+      <li>משרות: שם, צבע, תעריף, שעות, הגדרות נסיעות ופנסיה.</li>
+      <li>משמרות: תאריך, שעות, שכר, נסיעות, קילומטרים, בונוס, הערות, וסימוני "הגעתי" ו"שולם".</li>
+      <li>הוצאות להחזר: תאריך, סכום ותיאור.</li>
+      <li>רשומות תלושים: חודש, משרה, הערות, וקישור לקובץ אם העלית אחד.</li>
+      <li>הגדרות: נקודות זיכוי, מצב כהה, מצב פרטיות והעדפות התראה.</li>
+    </ul>
+    <p>נתוני שכר הם מידע רגיש. הם נשמרים בדפדפן בלי הצפנה, ולכן מי שיש לו גישה למכשיר הפתוח שלך יכול לראות אותם. "מצב פרטיות" באפליקציה מסתיר את הסכומים על המסך בלבד.</p>
+
+    <h3>מתי מידע יוצא מהמכשיר</h3>
+    <p>מידע יוצא מהמכשיר רק כשאתה מפעיל בעצמך אחת מהאפשרויות הבאות. כולן אופציונליות.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th scope="col">אפשרות</th><th scope="col">מה נשלח</th><th scope="col">לאן</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row">חיבור חשבון Google וגיבוי</th>
+            <td>קובץ גיבוי של כל הנתונים שבאפליקציה, וכן קובצי תלושים וחשבוניות שבחרת להעלות.</td>
+            <td>ל-Google Drive שלך בלבד.</td>
+          </tr>
+          <tr>
+            <th scope="row">סנכרון ליומן Google</th>
+            <td>לכל משמרת: שם המשרה, תאריך, שעות וצבע.</td>
+            <td>ליומן Google הראשי שלך.</td>
+          </tr>
+          <tr>
+            <th scope="row">התראות רקע</th>
+            <td>מזהה ההתראות של המכשיר, הגדרות התזכורת, ותאריכי המשמרות ל-90 הימים הקרובים. שכר ושמות משרות לא נשלחים.</td>
+            <td>לשרת ההתראות שאת כתובתו הזנת בהגדרות.</td>
+          </tr>
+          <tr>
+            <th scope="row">שיתוף סיכום</th>
+            <td>הטקסט או הקובץ שמוצג לך לפני השיתוף.</td>
+            <td>לאפליקציה ולנמען שבחרת, למשל וואטסאפ.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>השימוש בחשבון Google</h3>
+    <ul>
+      <li>האפליקציה מבקשת שתי הרשאות בלבד: גישה לקבצים שהיא עצמה יצרה ב-Drive (<code>drive.file</code>), וניהול אירועים ביומן (<code>calendar.events</code>).</li>
+      <li>היא אינה יכולה לקרוא קבצים אחרים ב-Drive שלך.</li>
+      <li>השם, כתובת המייל ותמונת הפרופיל של החשבון מוצגים בהגדרות ונשמרים במכשיר בלבד.</li>
+      <li>אסימון הגישה של Google נשמר במכשיר, ותוקפו פג תוך פחות משעה.</li>
+      <li>המידע מחשבון Google משמש רק להפעלת הגיבוי, התלושים והיומן. הוא אינו מועבר לאף אחד, אינו משמש לפרסום ואינו נמכר.</li>
+      <li>השימוש במידע שמתקבל מ-Google APIs עומד ב-<a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer">Google API Services User Data Policy</a>, כולל דרישות ה-Limited Use.</li>
+      <li>אפשר לבטל את ההרשאה בכל רגע בדף <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">הגישה של צד שלישי בחשבון Google</a>.</li>
+    </ul>
+
+    <h3>שרת ההתראות</h3>
+    <p>התראות רקע פועלות רק אם הזנת כתובת של שרת התראות. מי שמפעיל את השרת הזה מחזיק במידע שמפורט בטבלה למעלה, והמידע נשמר אצל חברת Cloudflare.</p>
+    <p>כיבוי ההתראות בהגדרות מוחק את הרשומה מהשרת. ההתראה עצמה מגיעה למכשיר דרך שירות ההתראות של יצרן הדפדפן, למשל Apple או Google.</p>
+
+    <h3>שירותים חיצוניים שנטענים בכל פתיחה</h3>
+    <p>כמו בכל אתר, השירותים הבאים מקבלים את כתובת ה-IP שלך ואת פרטי הדפדפן כשהאפליקציה נטענת. הם אינם מקבלים את הנתונים שהזנת.</p>
+    <ul>
+      <li>GitHub Pages: אירוח האפליקציה.</li>
+      <li>Tailwind CSS, מהכתובת <code>cdn.tailwindcss.com</code>: עיצוב.</li>
+      <li>Google Fonts: גופן הספרות.</li>
+      <li>Google Identity Services, מהכתובת <code>accounts.google.com</code>: רכיב ההתחברות ל-Google.</li>
+    </ul>
+    <p>באפליקציה אין כלי אנליטיקס, אין פיקסלים של פרסום ואין מעקב אחר השימוש.</p>
+    <p>השירותים האלה פועלים גם משרתים מחוץ לישראל.</p>
+
+    <h3>כמה זמן המידע נשמר ואיך מוחקים אותו</h3>
+    <ul>
+      <li>במכשיר: המידע נשמר עד שתמחק אותו באפליקציה, או עד שתמחק את נתוני האתר בדפדפן.</li>
+      <li>ב-Google Drive וביומן: הקבצים והאירועים נשארים בחשבון שלך עד שתמחק אותם שם.</li>
+      <li>בשרת ההתראות: עד שתכבה את ההתראות, או עד שהמכשיר מפסיק לקבל אותן.</li>
+    </ul>
+    <p>מחיקת נתוני האתר בדפדפן מוחקת את כל המידע שבאפליקציה. בלי גיבוי, אי אפשר לשחזר אותו.</p>
+
+    <h3>הזכויות שלך</h3>
+    <p>על האפליקציה חל חוק הגנת הפרטיות, התשמ"א-1981. החוק מקנה לך זכות לעיין במידע שמוחזק עליך במאגר מידע ולבקש לתקן אותו.</p>
+    <p>מפעיל האפליקציה אינו מחזיק מאגר של נתוני המשתמשים, ולכן העיון, התיקון והמחיקה נעשים ישירות על ידך, במכשיר ובחשבון Google שלך.</p>
+    <p>לכל שאלה או בקשה בנושא פרטיות אפשר לפנות בדרך שמופיעה בסעיף <a href="#contact">יצירת קשר</a>.</p>
+
+    <h3>שינויים במדיניות</h3>
+    <p>אם האפליקציה תתחיל לאסוף מידע נוסף או להשתמש בשירות חדש, העמוד הזה יתעדכן לפני כן, ותאריך העדכון שבראשו ישתנה.</p>
+  </section>
+
+  <!-- ─────────────────────────────── תנאים ─────────────────────────────── -->
+  <section id="terms" aria-labelledby="h-terms">
+    <h2 id="h-terms">תנאי שימוש</h2>
+
+    <h3>מה האפליקציה עושה</h3>
+    <p>"מעקב משמרות" היא כלי אישי לרישום משמרות, הוצאות ותלושים, ולהערכת השכר החודשי של עובד שכיר בישראל. השימוש בה מהווה הסכמה לתנאים האלה.</p>
+
+    <h3>החישובים הם הערכה בלבד</h3>
+    <ul>
+      <li>סכומי הברוטו, הנטו, מס ההכנסה, הביטוח הלאומי, מס הבריאות, הפנסיה ותגמולי המילואים מחושבים לפי נוסחאות כלליות ולפי הנתונים שהזנת.</li>
+      <li>הם אינם מביאים בחשבון את כל הנסיבות האישיות שלך, ועשויים להיות שונים מהסכומים שבתלוש.</li>
+      <li>מדרגות המס והתקרות משתנות מעת לעת, וייתכן שהאפליקציה לא תתעדכן מיד.</li>
+      <li>האפליקציה אינה ייעוץ מס, ייעוץ חשבונאי או ייעוץ משפטי, ואינה תחליף לרואה חשבון, ליועץ מס או למחלקת השכר.</li>
+      <li>הסכום הקובע הוא זה שבתלוש השכר שלך. אין להסתמך על האפליקציה לצורך תביעה, דיווח לרשויות או החלטה כספית.</li>
+    </ul>
+
+    <h3>ללא תשלום, ללא רכישות</h3>
+    <p>האפליקציה ניתנת בחינם. אין בה רכישות, מנויים, תשלומים או עסקאות בתשלומים, ולכן אין בה גם מדיניות החזרים או ביטולים.</p>
+    <p>אם יתווסף בעתיד שירות בתשלום, יוצגו לפני כל רכישה המחיר הכולל, מספר התשלומים והסכום בכל תשלום, ותפורסם מדיניות ביטול לפי חוק הגנת הצרכן.</p>
+
+    <h3>האחריות על הנתונים שלך</h3>
+    <ul>
+      <li>הנתונים נשמרים במכשיר שלך. מחיקת נתוני הדפדפן, החלפת מכשיר או תקלה עלולות למחוק אותם.</li>
+      <li>הגיבוי ל-Google Drive הוא באחריותך. מומלץ להפעיל אותו.</li>
+      <li>סנכרון היומן מוסיף, מעדכן ומוחק אירועים ביומן Google שלך. בטווח התאריכים שבחרת הוא מוחק גם אירועים ששמם מתחיל במילה "עבודה", או ששמם "מילואים", ושאינם תואמים למשמרת באפליקציה.</li>
+      <li>לפני שיתוף סיכום, בדוק את התוכן שמוצג לך. אתה אחראי למה שאתה שולח ולמי.</li>
+    </ul>
+
+    <h3>הגבלת אחריות</h3>
+    <p>האפליקציה ניתנת כמות שהיא (AS IS), בלי התחייבות לדיוק, לזמינות או להתאמה למטרה מסוימת.</p>
+    <p>במידה המרבית שהדין מתיר, מפעיל האפליקציה לא יישא באחריות לנזק שנגרם משימוש בה או מהסתמכות על החישובים שבה, לרבות אובדן נתונים, טעות בחישוב או הפרש מול תלוש השכר.</p>
+    <p>אין בתנאים האלה כדי לגרוע מזכות שהדין אינו מאפשר לוותר עליה.</p>
+
+    <h3>שימוש הוגן</h3>
+    <p>אין להשתמש באפליקציה באופן שפוגע בה, בשירותים שהיא נשענת עליהם או במשתמשים אחרים.</p>
+
+    <h3>קניין רוחני</h3>
+    <p>הקוד, העיצוב והלוגו של האפליקציה שייכים למפעיל. רכיבי צד שלישי שייכים לבעליהם ומפורטים בסעיף <a href="#credits">רישיונות וקרדיטים</a>.</p>
+
+    <h3>שינויים והדין החל</h3>
+    <p>האפליקציה והתנאים עשויים להשתנות, והאפליקציה עשויה להיסגר, בלי הודעה מוקדמת. תאריך העדכון מופיע בראש העמוד.</p>
+    <p>על התנאים חל הדין הישראלי, וסמכות השיפוט נתונה לבתי המשפט המוסמכים בישראל.</p>
+  </section>
+
+  <!-- ─────────────────────────────── עוגיות ─────────────────────────────── -->
+  <section id="cookies" aria-labelledby="h-cookies">
+    <h2 id="h-cookies">עוגיות ואחסון מקומי</h2>
+    <p>האפליקציה עצמה אינה שומרת עוגיות (cookies). היא אינה משתמשת בעוגיות מעקב, אנליטיקס או פרסום, ולכן אין בה חלון הסכמה לעוגיות.</p>
+    <p>במקום עוגיות, האפליקציה משתמשת באחסון המקומי של הדפדפן. האחסון הזה הכרחי לפעולתה: בלעדיו היא לא יכולה לשמור את הנתונים שלך.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th scope="col">מה נשמר</th><th scope="col">לשם מה</th></tr></thead>
+        <tbody>
+          <tr><td>משרות, משמרות, הוצאות, רשומות תלושים והגדרות</td><td>הנתונים שהזנת וההעדפות שבחרת.</td></tr>
+          <tr><td>אסימון גישה של Google ופרטי החשבון המחובר</td><td>כדי שלא תצטרך להתחבר מחדש בכל פתיחה. התוקף פחות משעה.</td></tr>
+          <tr><td>רשימת אירועי יומן שממתינים למחיקה, וסימון של התראות שכבר הוצגו</td><td>כדי להשלים פעולה שנקטעה, וכדי לא להציג את אותה התראה פעמיים.</td></tr>
+          <tr><td>עותק של האפליקציה עצמה</td><td>כדי שהיא תיפתח מהר ותעבוד גם בלי חיבור לאינטרנט.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>כשאתה מתחבר לחשבון Google, חלון ההתחברות של Google עשוי לשמור עוגיות משלו. הן בשליטת Google וכפופות ל<a href="https://policies.google.com/privacy?hl=he" rel="noopener noreferrer">מדיניות הפרטיות של Google</a>.</p>
+    <p>כדי למחוק את כל מה שנשמר, מחק את נתוני האתר בהגדרות הדפדפן.</p>
+  </section>
+
+  <!-- ─────────────────────────────── נגישות ─────────────────────────────── -->
+  <section id="accessibility" aria-labelledby="h-accessibility">
+    <h2 id="h-accessibility">הצהרת נגישות</h2>
+    <p>האפליקציה נבנתה במטרה לעמוד בתקן הישראלי ת"י 5568 ברמה AA, שמבוסס על הנחיות WCAG 2.0.</p>
+
+    <h3>מה נעשה</h3>
+    <ul>
+      <li>אפשר להגדיל את התצוגה בצביטה או בזום של הדפדפן.</li>
+      <li>אפשר להפעיל את האפליקציה במקלדת בלבד, כולל הטפסים, החלונות הקופצים ולוח המשמרות.</li>
+      <li>יש קישור "דלג לתוכן" בראש כל עמוד, וסימון ברור של הרכיב שבמיקוד.</li>
+      <li>לשדות הטפסים יש תוויות, ולכפתורי הסמלים יש שם שקורא מסך מקריא.</li>
+      <li>ניגודיות הצבעים של הטקסט נבדקה במצב הבהיר ובמצב הכהה.</li>
+      <li>האנימציות מצטמצמות כשבמכשיר מוגדרת העדפה להפחתת תנועה.</li>
+      <li>האפליקציה כתובה בעברית מימין לשמאל, ומותאמת למסכי טלפון ומחשב.</li>
+    </ul>
+
+    <h3>מגבלות ידועות</h3>
+    <ul>
+      <li>בחירת טווח ימים בגרירה על לוח המשמרות אינה זמינה במקלדת. במקום זה אפשר לפתוח כל יום בנפרד במקש Enter, או להזין טווח תאריכים בכפתור "הוסף משמרת" שמוצג במסך רחב.</li>
+      <li>חלון ההתחברות של Google וחלון השיתוף של המכשיר הם רכיבים חיצוניים, והנגישות שלהם אינה בשליטת האפליקציה.</li>
+      <li>קובצי תלושים וחשבוניות שהעלית מוצגים כפי שהם, והם אינם בהכרח נגישים.</li>
+      <li>האפליקציה לא נבדקה על ידי יועץ נגישות מוסמך.</li>
+    </ul>
+
+    <h3>נתקלת בבעיית נגישות?</h3>
+    <p>אפשר לדווח בדרך שמופיעה בסעיף <a href="#contact">יצירת קשר</a>. כדאי לציין את המכשיר, הדפדפן והמסך שבו נתקלת בבעיה.</p>
+    <p class="muted">ההצהרה עודכנה ב-29 בנובמבר 2026.</p>
+  </section>
+
+  <!-- ─────────────────────────────── קשר ─────────────────────────────── -->
+  <section id="contact" aria-labelledby="h-contact">
+    <h2 id="h-contact">מי מפעיל ויצירת קשר</h2>
+    <p>האפליקציה היא פרויקט אישי. היא מופעלת על ידי אדם פרטי ולא על ידי חברה, והיא ניתנת בחינם.</p>
+    <p>המפעיל: בעל חשבון GitHub בשם <a href="https://github.com/harryofer" rel="noopener noreferrer">harryofer</a>.</p>
+    <p>פניות בנושא פרטיות, נגישות או תקלות: <a href="https://github.com/harryofer/mishmarot/issues" rel="noopener noreferrer">פתיחת פנייה בעמוד הפרויקט ב-GitHub</a>. פנייה כזו גלויה לציבור, ולכן אין לכלול בה מידע אישי או נתוני שכר.</p>
+  </section>
+
+  <!-- ─────────────────────────────── רישיונות ─────────────────────────────── -->
+  <section id="credits" aria-labelledby="h-credits">
+    <h2 id="h-credits">רישיונות וקרדיטים</h2>
+    <p>האפליקציה משתמשת ברכיבי קוד פתוח. כל רכיב כפוף לרישיון שלו:</p>
+    <ul>
+      <li><span dir="ltr">Preact, preact/hooks</span> · רישיון MIT · <span dir="ltr">Copyright (c) 2015-present Jason Miller</span></li>
+      <li><span dir="ltr">htm</span> · רישיון Apache 2.0 · <span dir="ltr">Copyright 2018 Google Inc.</span></li>
+      <li>הסמלים מבוססים על <span dir="ltr">Feather Icons</span> · רישיון MIT · <span dir="ltr">Copyright (c) Cole Bennett</span></li>
+      <li><span dir="ltr">Tailwind CSS</span> · רישיון MIT · <span dir="ltr">Copyright (c) Tailwind Labs, Inc.</span></li>
+      <li>הגופן <span dir="ltr">Sora</span> · רישיון <span dir="ltr">SIL Open Font License 1.1</span> · <span dir="ltr">The Sora Project Authors</span></li>
+    </ul>
+    <details>
+      <summary>נוסח רישיון MIT</summary>
+      <pre>Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+    </details>
+    <p>רישיון Apache 2.0 במלואו: <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener noreferrer" dir="ltr">apache.org/licenses/LICENSE-2.0</a></p>
+    <p>רישיון הגופן במלואו: <a href="https://openfontlicense.org" rel="noopener noreferrer" dir="ltr">openfontlicense.org</a></p>
+    <p>Google, Google Drive ו-Google Calendar הם סימני מסחר של Google LLC. האפליקציה אינה קשורה ל-Google ואינה מטעמה.</p>
+  </section>
+
+  </main>
+
+  <footer><a class="back" href="./">חזרה לאפליקציה</a></footer>
+</div>
+</body>
+</html>

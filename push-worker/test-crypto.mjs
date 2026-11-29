@@ -79,8 +79,10 @@ async function vapidAuth(endpoint, pubB64u, privB64u, subject) {
 }
 
 // ── run ──
-const VAPID_PUBLIC = 'BAz_qeVepTEtRug-tFeIRK95ZXlCnLY7SBQWEF2LjUxUjXhwH2zKkw0mynGkXxGm0jh844Q7v5udSeG1NypPTgc';
-const VAPID_PRIVATE = 'YWKh2aQA5vtWI0rzgMRFbT8733XCW_66O4JAQhY5fJk';
+// A throwaway signing pair made for this run - a real key never belongs in the repo
+const vk = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const VAPID_PUBLIC = u8ToB64u(new Uint8Array(await crypto.subtle.exportKey('raw', vk.publicKey)));
+const VAPID_PRIVATE = (await crypto.subtle.exportKey('jwk', vk.privateKey)).d;
 
 // Simulate a browser subscription keypair
 const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);

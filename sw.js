@@ -6,6 +6,7 @@ const CACHE = 'mishmarot-v3';
 const PRECACHE = [
   './',
   './index.html',
+  './legal.html',
   './icon.jpg',
   'https://cdn.tailwindcss.com'
 ];
@@ -77,6 +78,22 @@ self.addEventListener('fetch', e => {
   // Navigations: serve the cached shell immediately so the app opens at once,
   // then check the network in the background. Network-first meant every single
   // open waited on a full download of index.html before painting anything.
+  // The legal page is a document of its own - answering it with the cached app
+  // shell, as every other navigation is, would show the app instead. Fresh from
+  // the network when there is one, the saved copy when there is not.
+  if (req.mode === 'navigate' && /\/legal\.html$/.test(url.pathname)) {
+    e.respondWith(
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => {
+        if (r && r.ok) {
+          const copy = r.clone();
+          caches.open(CACHE).then(c => c.put('./legal.html', copy)).catch(() => {});
+        }
+        return r;
+      }).catch(() => caches.match('./legal.html').then(hit => hit || Response.error()))
+    );
+    return;
+  }
+
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
