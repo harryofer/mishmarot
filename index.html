@@ -514,7 +514,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.1';
+const APP_VERSION = '5.2';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -2231,10 +2231,15 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
   const [month,setMonth]=useState(now.getMonth());
   const today=todayS();
   const monthKey=year+'-'+String(month+1).padStart(2,'0');
+  // Jobs worth offering for a period ('YYYY-MM' or 'all'): every current job,
+  // plus a deleted one only where it still has shifts — a job that was removed
+  // and never worked that month has nothing to show.
+  const jobsFor=ym=>jobs.filter(j=>!j.deleted||shifts.some(s=>s.jobId===j.id&&(ym==='all'||s.date.slice(0,7)===ym)));
+  const dashJobs=jobsFor(monthKey);
   // Which job the dashboard is about: 'all' or a jobId. Remembered between
-  // visits; a job that has since been deleted falls back to all of them.
+  // visits; a job not offered for this month falls back to all of them.
   const [dashJobSaved,setDashJob]=useLS('sw_dash_job','all');
-  const dashJob=(dashJobSaved!=='all'&&findJob(jobs,dashJobSaved))?dashJobSaved:'all';
+  const dashJob=(dashJobSaved!=='all'&&dashJobs.some(j=>j.id===dashJobSaved))?dashJobSaved:'all';
   const dashJobObj=dashJob==='all'?null:findJob(jobs,dashJob);
   const inJob=x=>dashJob==='all'||x.jobId===dashJob;
   const monthPayslips=(payslips||[]).filter(p=>p.month===monthKey&&(dashJob==='all'||p.jobId===dashJob));
@@ -2363,6 +2368,9 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
   });
   const [shareJob,  setShareJob]  =useState(dashJob);   // 'all' | jobId
   useEffect(()=>{ setShareJob(dashJob); },[dashJob]);
+  const shareJobs=jobsFor(shareScope);
+  // Changing the period can drop the chosen job from the list — fall back to all
+  useEffect(()=>{ if(shareJob!=='all'&&!shareJobs.some(j=>j.id===shareJob)) setShareJob('all'); },[shareScope,shareJob,jobs,shifts]);
   const shareMonths=useMemo(()=>{
     const set=new Set(shifts.map(s=>s.date.slice(0,7)));
     const n=new Date(); set.add(n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'));
@@ -2530,9 +2538,9 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
   return html`<div class="space-y-4">
     <${MonthStrip} year=${year} month=${month} onChange=${(y,m)=>{setYear(y);setMonth(m);}}/>
 
-    ${jobs.length>1&&html`
+    ${dashJobs.length>1&&html`
       <div class="month-strip flex gap-1.5 overflow-x-auto py-0.5" role="group" aria-label="סינון לפי משרה">
-        ${[{id:'all',name:'כל המשרות'},...jobs].map(j=>{
+        ${[{id:'all',name:'כל המשרות'},...dashJobs].map(j=>{
           const on=dashJob===j.id;
           return html`<button key=${j.id} onClick=${()=>setDashJob(j.id)} aria-pressed=${on}
             class=${'flex-shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors '+(on?'bg-blue-500 text-white':'bg-gray-100 text-gray-600 hover:bg-gray-200')}>
@@ -2585,7 +2593,7 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
             <select value=${shareJob} onChange=${e=>setShareJob(e.target.value)}
               class="w-full border border-gray-200 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
               <option value="all">כל המשרות</option>
-              ${jobs.map(j=>html`<option key=${j.id} value=${j.id}>${j.name}</option>`)}
+              ${shareJobs.map(j=>html`<option key=${j.id} value=${j.id}>${j.name}</option>`)}
             </select>
           </div>
         </div>
