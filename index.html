@@ -548,7 +548,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.7';
+const APP_VERSION = '5.8';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -596,7 +596,10 @@ function nearestColor(hex){
 }
 
 // ── Helpers ──────────────────────────────────────────────────
-const genId   = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+// A counter keeps ids apart when many are made in the same millisecond (a bulk
+// add): the calendar sync follows each shift by its id
+let _idSeq = 0;
+const genId   = () => Date.now().toString(36) + ((_idSeq++)%1296).toString(36).padStart(2,'0') + Math.random().toString(36).slice(2,5);
 const todayS  = () => new Date().toISOString().slice(0,10);
 let _privacy = false;
 const fmt     = n  => _privacy ? '₪•••' : '₪' + Math.round(n).toLocaleString('he-IL');
@@ -618,36 +621,549 @@ function dateRange(a,b) {
 // Module-level Google token. Persisted (short-lived, <1h) so reopening the app stays signed in.
 let _gToken = null;
 let _gClient = null;
+// When the token in hand stops being good. Google offers no way to ask, so the
+// hour is counted from the moment the token arrived, with a few minutes to spare.
+let _gTokExp = 0;
 // Token is short-lived (<1h) and drive.file+calendar scoped only; persisted over HTTPS so reopening stays signed in.
 const _gPersist = location.protocol==='https:';
-try{ const s=JSON.parse(localStorage.getItem('sw_gtok')||'null'); if(s&&typeof s.t==='string'&&s.exp>Date.now()) _gToken=s.t; }catch(e){}
-function saveGTok(t){ _gToken=t; if(!_gPersist) return; try{ localStorage.setItem('sw_gtok',JSON.stringify({t,exp:Date.now()+55*60*1000})); }catch(e){} }
-function clearGTok(){ _gToken=null; try{ localStorage.removeItem('sw_gtok'); }catch(e){} }
+try{ const s=JSON.parse(localStorage.getItem('sw_gtok')||'null'); if(s&&typeof s.t==='string'&&s.exp>Date.now()){ _gToken=s.t; _gTokExp=s.exp; } }catch(e){}
+function saveGTok(t){
+  _gToken=t; _gTokExp=Date.now()+55*60*1000;
+  if(_gPersist){ try{ localStorage.setItem('sw_gtok',JSON.stringify({t,exp:_gTokExp})); }catch(e){} }
+  _gcalAsks=0;
+  gcalKick(0);   // whatever was waiting for a sign-in can go out now
+}
+function clearGTok(){ _gToken=null; _gTokExp=0; try{ localStorage.removeItem('sw_gtok'); }catch(e){} }
+const gTokFresh = () => !!_gToken && Date.now()<_gTokExp;
+const GSCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
+const lsJson = (k,d) => { try{ const v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } };
+
 // Calendar deletions are queued so they survive missing/expired tokens and retry later
+const gcalDelRead = () => { const q=lsJson('sw_gcal_del',[]); return Array.isArray(q)?q:[]; };
 function enqueueGcalDel(ids){
-  try{
-    const q=JSON.parse(localStorage.getItem('sw_gcal_del')||'[]');
-    localStorage.setItem('sw_gcal_del',JSON.stringify([...new Set([...q,...ids])]));
-  }catch(e){}
+  try{ localStorage.setItem('sw_gcal_del',JSON.stringify([...new Set([...gcalDelRead(),...ids])])); }catch(e){}
 }
-async function processGcalDelQueue(){
-  if(!_gToken) return;
-  let q=[]; try{ q=JSON.parse(localStorage.getItem('sw_gcal_del')||'[]'); }catch(e){}
-  if(!q.length) return;
-  const remaining=[];
-  for(const id of q){
+
+// ── Google Calendar: automatic sync ──────────────────────────
+// A shift the user adds, changes or removes is written to their calendar by
+// itself — that shift's event and nothing else. No range is swept and nothing
+// around it is touched; that stays the job of the manual button in Settings.
+//
+// App wraps its shifts setter so that every change, from whichever screen,
+// passes through gcalNoteChange() with the list before and after. What changed
+// waits in localStorage (sw_gcal_dirty for events to write, sw_gcal_del for
+// events to remove), so a closed app, a dead signal or an expired sign-in only
+// delays the write. One runner sends everything, one request at a time,
+// deletions first.
+const GCAL_EVENTS = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+const GCAL_DIRTY  = 'sw_gcal_dirty';   // { shiftId: { m: 1|2, eid?: reserved event id, f?: failures } }
+const GCAL_WAIT   = 700;               // quiet time after the last change before sending
+const GCAL_PACE   = 220;               // pause between writes in a long run: an update costs three
+                                       // units of Google's 600-a-minute allowance, so ~160 a minute is the ceiling
+const GCAL_ASK    = 100;               // more new events than this from one action: ask before sending
+let _gcalAuto = false;                 // is automatic sync on — mirrored from settings by App on every render
+let _gcalSetShifts = null;             // App's own setter, so an event id is saved through the app's state
+
+// On only because the user switched it on, and only while signed in to Google.
+// Nothing about it is guessed from the data, so neither a restore from backup
+// nor a first manual sync can turn it on.
+function gcalAutoOn(settings){
+  return !!(settings&&settings.gConnected&&settings.gcalAuto===true);
+}
+
+function gcalReminderOverrides(rem){
+  rem=rem||{}; const o=[];
+  if(rem.dayBefore!==false) o.push({method:'popup',minutes:1440});
+  if(rem.atStart!==false)   o.push({method:'popup',minutes:0});
+  return o;
+}
+// The account's own event palette, read once. Google added 13 event colours in
+// 2026 without documenting their ids, so a job colour is matched by hex against
+// what this calendar actually offers; failing that (or if the read is refused)
+// the classic id from GCAL_COLORS is used, which always works.
+let _gcalPalette = null;
+async function gcalPalette(){
+  if(_gcalPalette) return _gcalPalette;
+  const r=await gcalFetch('https://www.googleapis.com/calendar/v3/colors',{});
+  if(r.status===401) throw await gcalFail(r);
+  const byHex={};
+  if(r.ok){
     try{
-      const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/'+encodeURIComponent(id),
-        {method:'DELETE',headers:{Authorization:'Bearer '+_gToken}});
-      if(!(r.ok||r.status===404||r.status===410)) remaining.push(id);
-    }catch(e){ remaining.push(id); }
+      const j=await r.json(); const ev=(j&&j.event)||{};
+      for(const id in ev){ const bg=ev[id]&&ev[id].background; if(bg) byHex[bg.toLowerCase()]=id; }
+    }catch(e){}
   }
-  try{ localStorage.setItem('sw_gcal_del',JSON.stringify(remaining)); }catch(e){}
+  return (_gcalPalette=byHex);   // a refusal is remembered too: the classic ids need no palette
 }
-function deleteGcalEvent(id){
-  if(!id) return;
-  enqueueGcalDel([id]);
-  processGcalDelQueue();
+function gcalColorIdFor(job, byHex){
+  const hex=((job&&job.color)||'').toLowerCase();
+  if(hex&&byHex&&byHex[hex]) return byHex[hex];
+  const c=gcalColor(job&&job.color)||gcalColor(job&&nearestColor(job.color||COLORS[0]));
+  return (c&&c.gcal)||'11';
+}
+// What a shift looks like on the calendar. Built from the job and the reminder
+// settings as they are right now, read from storage rather than from a render.
+function gcalBodyFor(s, byHex){
+  const job=findJob(lsJson('sw_jobs',[]),s.jobId);
+  const rem=(lsJson('sw_settings',{})||{}).gcalReminders;
+  const isMil=job&&job.rateType==='miluim';
+  const st=s.startTime||(job&&job.startTime)||'08:00';
+  const et=s.endTime||(job&&job.endTime)||'16:00';
+  let endDate=s.date;
+  if(et<=st){ const nd=new Date(s.date+'T12:00:00'); nd.setDate(nd.getDate()+1); endDate=nd.toISOString().slice(0,10); }
+  return {
+    summary:isMil?'מילואים':'עבודה'+(job?' – '+job.name:''),
+    colorId:gcalColorIdFor(job,byHex),
+    start:{dateTime:s.date+'T'+st+':00', timeZone:'Asia/Jerusalem'},
+    end:{dateTime:endDate+'T'+et+':00', timeZone:'Asia/Jerusalem'},
+    reminders:{useDefault:false, overrides:gcalReminderOverrides(rem)}
+  };
+}
+// The shifts as stored right now, or null when they cannot be read. "Cannot be
+// read" must never pass for "there are none": that would look as if every
+// shift had been deleted, and their events would follow.
+function gcalShifts(){
+  try{ const v=JSON.parse(localStorage.getItem('sw_shifts')); return Array.isArray(v)?v:null; }catch(e){ return null; }
+}
+function gcalShift(sid){
+  const all=gcalShifts();
+  if(!all) throw gcalErr('local',0,'');
+  return all.find(x=>x&&x.id===sid);
+}
+
+const gcalDirty     = () => { const o=lsJson(GCAL_DIRTY,{}); return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}; };
+const gcalDirtySave = o => { try{ localStorage.setItem(GCAL_DIRTY,JSON.stringify(o)); }catch(e){} };
+function gcalDirtySet(id, rec){ const d=gcalDirty(); if(rec) d[id]=rec; else delete d[id]; gcalDirtySave(d); }
+function gcalDelDrop(id){ try{ localStorage.setItem('sw_gcal_del',JSON.stringify(gcalDelRead().filter(x=>x!==id))); }catch(e){} }
+const gcalPending   = () => Object.keys(gcalDirty()).length + gcalDelRead().length;
+
+// Queues shifts whose event should be brought up to date. Runs while the
+// user's tap is still being handled.
+//   mode 1 — create the event if there is none
+//   mode 2 — only if the shift already has an event. Used when many shifts
+//            change at once through their job, so renaming a job can never fill
+//            the calendar with events that were never there.
+function gcalMark(ids, mode){
+  if(!_gcalAuto||!ids||!ids.length) return;
+  const d=gcalDirty();
+  ids.forEach(id=>{ const r=d[id]; if(!r) d[id]={m:mode}; else { if(mode<r.m) r.m=mode; delete r.f; } });
+  gcalDirtySave(d);
+  gcalWake();
+  gcalKick();
+}
+// Did what the calendar shows for this shift change? The job, the day, or the
+// hours — the hours as an event shows them, so a shift that merely had its
+// job's usual hours written into it does not count.
+function gcalMoved(o, s){
+  if(o.jobId!==s.jobId||o.date!==s.date) return true;
+  if(o.startTime===s.startTime&&o.endTime===s.endTime) return false;
+  const job=findJob(lsJson('sw_jobs',[]),s.jobId);
+  const st=x=>x.startTime||(job&&job.startTime)||'08:00', et=x=>x.endTime||(job&&job.endTime)||'16:00';
+  return st(o)!==st(s)||et(o)!==et(s);
+}
+// The one place the calendar learns that shifts changed: the list as it was and
+// as it now is. Only what an event is made of counts — the job, the date and
+// the hours. Marking a shift paid or arrived, or saving its event id, is not a
+// change the calendar can show, so it sends nothing.
+//   how === false      not the user's edit (a restore from backup): leave the calendar alone
+//   how === 'existing' only shifts that already have an event (a job's hours applied to its shifts)
+function gcalNoteChange(before, after, how){
+  if(how===false||before===after) return;
+  const was=new Map();
+  (before||[]).forEach(s=>{ if(s&&s.id) was.set(s.id,s); });
+  const changed=[];
+  (after||[]).forEach(s=>{
+    if(!s||!s.id) return;
+    const o=was.get(s.id);
+    if(o) was.delete(s.id);
+    if(o===s) return;
+    if(!o||gcalMoved(o,s)) changed.push(s.id);
+  });
+  // Whatever is left in `was` has been removed. An event never outlives its
+  // shift, whether automatic sync is on or not.
+  if(was.size){
+    const gone=[], d=gcalDirty(); let waiting=false;
+    was.forEach((o,id)=>{ if(o.gcalId) gone.push(o.gcalId); if(d[id]) waiting=true; });
+    if(gone.length) enqueueGcalDel(gone);
+    if(gone.length||waiting){ if(_gcalAuto) gcalWake(); gcalKick(); }
+  }
+  if(how==='existing') return gcalMark(changed,2);
+  // One action about to put a great many new events in the calendar is asked
+  // about first. Declined, nothing is sent; the manual sync can send them later.
+  if(_gcalAuto&&changed.length>GCAL_ASK){
+    const has=new Set((after||[]).filter(s=>s&&s.gcalId).map(s=>s.id));
+    const fresh=changed.filter(id=>!has.has(id)).length;
+    if(fresh>GCAL_ASK&&!confirm('לשלוח '+fresh+' משמרות חדשות ליומן Google?')) return;
+  }
+  gcalMark(changed,1);
+}
+
+// Automatic sync switched off, or Google signed out: nothing more is to be
+// sent. A create whose answer never came back stays on the list, so that its
+// event is still tracked down and settled.
+function gcalClearPending(){
+  const d=gcalDirty();
+  Object.keys(d).forEach(k=>{ if(!d[k]||!d[k].eid) delete d[k]; });
+  gcalDirtySave(d);
+  gcalKick(0);
+}
+// After a restore from backup the lists of pending calendar work describe
+// shifts that are no longer there in that form. Edits waiting to be sent are
+// dropped, and an event waiting to be deleted is spared if a restored shift
+// still points at it.
+function gcalAfterRestore(restored){
+  const live=new Set((restored||[]).filter(s=>s&&s.gcalId).map(s=>s.gcalId));
+  const d=gcalDirty(), half=[];
+  Object.keys(d).forEach(k=>{ if(d[k]&&d[k].eid) half.push(d[k].eid); });
+  gcalDirtySave({});
+  try{ localStorage.setItem('sw_gcal_del',JSON.stringify([...new Set([...gcalDelRead(),...half])].filter(id=>!live.has(id)))); }catch(e){}
+  gcalKick();
+}
+
+// ── Sign-in for the runner ──
+// A new token can only be asked for while a tap is being handled — that is the
+// one moment a browser lets Google's window open. So the ask is made from the
+// handler that made the change, never from a timer.
+let _gcalAsked = 0, _gcalAsks = 0;
+function gSilentSignIn(){
+  const st=lsJson('sw_settings',null);
+  const g=window.google&&window.google.accounts&&window.google.accounts.oauth2;
+  if(!g||!st||!st.gConnected) return false;
+  try{
+    const cfg={
+      client_id:activeGcid(st), scope:GSCOPE,
+      callback:r=>{ if(r&&!r.error&&r.access_token) saveGTok(r.access_token); },
+      // Closed by the user: they do not want it now, so it is not opened again
+      // by itself this session. The button in the header stays.
+      error_callback:e=>{ if(e&&e.type==='popup_closed') _gcalAsks=2; }
+    };
+    // Naming the account lets Google skip its "choose an account" step
+    if(st.gAccount&&st.gAccount.email) cfg.login_hint=st.gAccount.email;
+    g.initTokenClient(cfg).requestAccessToken({prompt:''});
+    return true;
+  }catch(e){ return false; }
+}
+function gcalWake(){
+  if(gTokFresh()||_gcalAsks>=2) return;
+  if(Date.now()-_gcalAsked<15000) return;
+  _gcalAsked=Date.now(); _gcalAsks++;
+  gSilentSignIn();
+}
+// The sign-in script arrives with the page. Opened with no signal it never
+// does, so it is asked for again the first time it is missed.
+function gLoadGis(){
+  if(window.google&&window.google.accounts) return;
+  if(document.querySelector('script[data-gis-again]')) return;
+  const s=document.createElement('script');
+  s.src='https://accounts.google.com/gsi/client'; s.async=true; s.setAttribute('data-gis-again','1');
+  s.onerror=()=>s.remove();
+  document.head.appendChild(s);
+}
+// Google's window is never opened from here: not from a timer, not when the
+// app opens, not on a tap that has nothing to do with shifts. The header says
+// that changes are waiting, and offers the sign-in as a button.
+function gcalNeedSignIn(){
+  gLoadGis();
+  gcalUiSet({phase:'auth',pending:gcalPending()});
+}
+
+// ── Talking to Google ──
+function gcalErr(kind, status, msg){ const e=new Error(msg||kind); e.kind=kind; e.status=status; return e; }
+async function gcalFetch(url, opts){
+  // A request that never answers (the phone put the app to sleep mid-way) must
+  // not hold the runner for ever
+  const ac=typeof AbortController!=='undefined'?new AbortController():null;
+  const t=ac?setTimeout(()=>ac.abort(),25000):null;
+  try{
+    return await fetch(url,{...opts,signal:ac?ac.signal:undefined,
+      // sent while the app is being put away: let the browser finish it anyway
+      keepalive:document.visibilityState==='hidden',
+      headers:{Authorization:'Bearer '+_gToken,'Content-Type':'application/json'}});
+  }catch(e){ throw gcalErr('network',0,e&&e.message); }
+  finally{ if(t) clearTimeout(t); }
+}
+// Turns a refusal into the one thing the runner needs to know: wait for a
+// sign-in, wait and retry, or give up on this item.
+async function gcalFail(r){
+  let msg='', reason='';
+  try{ const j=await r.json(); const er=j&&j.error; msg=(er&&er.message)||''; reason=(er&&er.errors&&er.errors[0]&&er.errors[0].reason)||''; }catch(e){}
+  const s=r.status;
+  if(s===401) return gcalErr('auth',s,msg);
+  if(s===429||(s===403&&/ratelimit|quota/i.test(reason))) return gcalErr('rate',s,msg);
+  if(s>=500) return gcalErr('server',s,msg);
+  if(s===403&&(/insufficient/i.test(reason)||/insufficient/i.test(msg))) return gcalErr('scope',s,msg);
+  if(s===403) return gcalErr('forbidden',s,msg);
+  return gcalErr('bad',s,msg);
+}
+const gcalLive = async r => { try{ const j=await r.json(); return !j||j.status!=='cancelled'; }catch(e){ return true; } };
+
+// Google takes event ids made of 0-9 and a-v only
+function gcalNewId(){
+  const a=new Uint8Array(16);
+  if(window.crypto&&window.crypto.getRandomValues) window.crypto.getRandomValues(a);
+  else for(let i=0;i<a.length;i++) a[i]=Math.floor(Math.random()*256);
+  let s='msh'; a.forEach(b=>{ s+='0123456789abcdefghijklmnopqrstuv'[b&31]; });
+  return s+Date.now().toString(32);
+}
+// The id a new event will get is chosen here and written down before the
+// request leaves. If the answer is lost — signal drops, app closed — the next
+// try sends the same id and Google says "already exists" instead of making a
+// second event.
+function gcalReserve(sid, fresh){
+  const d=gcalDirty(), rec=d[sid]||{m:1};
+  if(!rec.eid||fresh){ rec.eid=gcalNewId(); d[sid]=rec; gcalDirtySave(d); }
+  return rec.eid;
+}
+// Is this event gone from the calendar? Asked only when Google refuses an
+// update without saying why: a deleted event has to be replaced, a live one
+// must never be doubled.
+async function gcalGone(id){
+  const r=await gcalFetch(GCAL_EVENTS+'/'+encodeURIComponent(id),{method:'GET'});
+  if(r.status===404||r.status===410) return true;
+  if(!r.ok) throw await gcalFail(r);
+  return !(await gcalLive(r));
+}
+// true: the event now shows the shift · false: there is no such event any more
+async function gcalPatch(id, body){
+  const r=await gcalFetch(GCAL_EVENTS+'/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify(body)});
+  if(r.ok) return await gcalLive(r);
+  if(r.status===404||r.status===410) return false;
+  const e=await gcalFail(r);
+  if(e.kind!=='bad'&&e.kind!=='forbidden') throw e;   // sign-in, rate limit, server trouble: wait, do not guess
+  if(await gcalGone(id)) return false;
+  throw e;
+}
+// Create or update one shift's event; returns the event id, or null when the
+// event is gone and `create` does not allow making a new one.
+// Only "this event is gone" leads to a new event. Any other refusal is
+// thrown: making a new one then would leave two.
+async function gcalUpsert(s, body, sid, create){
+  if(s.gcalId&&await gcalPatch(s.gcalId,body)) return s.gcalId;
+  if(!create) return null;
+  for(let turn=0;turn<2;turn++){
+    const eid=gcalReserve(sid,turn>0);
+    const r=await gcalFetch(GCAL_EVENTS,{method:'POST',body:JSON.stringify({...body,id:eid})});
+    if(r.ok) return eid;
+    if(r.status!==409) throw await gcalFail(r);
+    // 409: this id is already in the calendar, so an earlier try did get through
+    if(await gcalPatch(eid,body)) return eid;
+    // it exists but was deleted since: that id is spent, go round with a new one
+  }
+  throw gcalErr('bad',409,'event id conflict');
+}
+
+// Sends the queued deletions. An id leaves the queue the moment its own
+// request is settled, so one enqueued meanwhile is never overwritten.
+async function gcalFlushDeletes(){
+  let done=0;
+  for(const id of gcalDelRead()){
+    const r=await gcalFetch(GCAL_EVENTS+'/'+encodeURIComponent(id),{method:'DELETE'});
+    if(r.ok||r.status===404||r.status===410){ gcalDelDrop(id); if(r.ok) done++; continue; }
+    const e=await gcalFail(r);
+    if(e.kind!=='bad') throw e;
+    gcalDelDrop(id);       // an id Google will never accept would block the queue for good
+  }
+  return done;
+}
+
+// One shift, start to finish. Returns how many events were written (0 or 1).
+// Problems with this one item are noted and skipped; anything that stops the
+// whole run (sign-in, connection, rate limit) is thrown.
+async function gcalSyncShift(sid, byHex, report){
+  let rec=gcalDirty()[sid]; if(!rec) return 0;
+  const before=gcalShift(sid);
+  if(!before){
+    // The shift is gone. If a create was ever sent for it, that event has to go too.
+    if(rec.eid) enqueueGcalDel([rec.eid]);
+    gcalDirtySet(sid,null); return 0;
+  }
+  const mine=rec.m!==2;       // the user's own edit: may create an event
+  if(!mine&&!before.gcalId){ gcalDirtySet(sid,null); return 0; }
+  const body=gcalBodyFor(before,byHex), sent=JSON.stringify(body);
+  let id;
+  try{ id=await gcalUpsert(before,body,sid,mine); }
+  catch(e){
+    if(e.kind!=='bad') throw e;
+    rec=gcalDirty()[sid]||rec; rec.f=(rec.f||0)+1;
+    if(rec.f>=3){ if(rec.eid) enqueueGcalDel([rec.eid]); gcalDirtySet(sid,null); } else gcalDirtySet(sid,rec);
+    if(report) report.bad=(e.message||('HTTP '+e.status));
+    return 0;
+  }
+  if(id===null){
+    // Deleted in the calendar by the user, and this change is not theirs to
+    // undo it: forget the dead link and leave the calendar as they made it
+    _gcalSetShifts(arr=>arr.map(x=>x.id===sid&&x.gcalId===before.gcalId?{...x,gcalId:undefined}:x));
+    const cur=gcalDirty()[sid];
+    if(cur&&cur.m===1) _gcalAgain=true;      // the user edited it meanwhile: that edit does get an event
+    else gcalDirtySet(sid,null);
+    return 0;
+  }
+  // The answer took a while. Look again: the user may have moved on.
+  const after=gcalShift(sid);
+  if(!after){ enqueueGcalDel([id]); gcalDirtySet(sid,null); return 1; }
+  if(after.gcalId!==id) _gcalSetShifts(arr=>arr.map(x=>x.id===sid?{...x,gcalId:id}:x));
+  const now=gcalDirty()[sid];
+  // A reserved id that is not the one that ended up in use may have reached
+  // Google on an earlier try: make sure no second event stays behind
+  if(now&&now.eid&&now.eid!==id) enqueueGcalDel([now.eid]);
+  // Sent as mode 2 but marked as the user's own edit meanwhile: it is owed a full pass
+  const upgraded=!mine&&now&&now.m===1;
+  if(!upgraded&&JSON.stringify(gcalBodyFor(after,byHex))===sent) gcalDirtySet(sid,null);
+  else { gcalDirtySet(sid,{m:(now&&now.m)||rec.m}); _gcalAgain=true; }   // changed again meanwhile: once more
+  return 1;
+}
+
+// In a long run the days nearest to today go first: upcoming shifts in date
+// order, then the past from the most recent backwards.
+function gcalOrder(ids){
+  if(ids.length<2) return ids;
+  const date={}; (gcalShifts()||[]).forEach(s=>{ if(s&&s.id) date[s.id]=s.date||''; });
+  const t=todayS();
+  return ids.slice().sort((a,b)=>{
+    const da=date[a]||'', db=date[b]||'', fa=da>=t, fb=db>=t;
+    if(fa!==fb) return fa?-1:1;
+    return da===db?0:((da<db)===fa?-1:1);
+  });
+}
+
+// The manual button in Settings: bring every shift in a range up to date, then
+// remove work events in that range that no shift owns. Runs inside
+// gcalExclusive, so never at the same time as the automatic runner. If it is
+// stopped half way the sweep does not happen: nothing is removed on a guess.
+async function gcalSyncRange(inRange, rMin, rMax){
+  const all=gcalShifts();
+  if(!all) throw gcalErr('local',0,'');
+  const ids=gcalOrder(all.filter(s=>s&&s.id&&inRange(s)).map(s=>s.id));
+  gcalUiSet({phase:'syncing',pending:ids.length,err:''});
+  let n=0, bad=0, removed=0;
+  try{
+    await gcalFlushDeletes();
+    const byHex=await gcalPalette();
+    for(let i=0;i<ids.length;i++){
+      const d=gcalDirty(), r=d[ids[i]];
+      if(!r||r.m!==1){ d[ids[i]]={...(r||{}),m:1}; gcalDirtySave(d); }
+      const report={};
+      n+=await gcalSyncShift(ids[i],byHex,report);
+      if(report.bad) bad++;
+      gcalUiSet({pending:ids.length-i-1});
+      if(ids.length>10) await new Promise(r=>setTimeout(r,GCAL_PACE));
+    }
+    await gcalFlushDeletes();
+    // Everything the app knows of, read now and not when the button was
+    // pressed: the ids on the shifts, and any id reserved for a create that is
+    // not yet confirmed
+    const cur=gcalShifts();
+    if(!cur) throw gcalErr('local',0,'');
+    const known=new Set(cur.filter(s=>s&&s.gcalId).map(s=>s.gcalId));
+    Object.values(gcalDirty()).forEach(r=>{ if(r&&r.eid) known.add(r.eid); });
+    let items=[], pageToken='';
+    do{
+      const r=await gcalFetch(GCAL_EVENTS+'?maxResults=250&singleEvents=true'
+        +'&timeMin='+encodeURIComponent(rMin)+'&timeMax='+encodeURIComponent(rMax)
+        +(pageToken?'&pageToken='+encodeURIComponent(pageToken):''),{method:'GET'});
+      if(!r.ok) throw await gcalFail(r);
+      const j=await r.json();
+      items=items.concat(j.items||[]); pageToken=j.nextPageToken||'';
+    }while(pageToken);
+    const orphans=items.filter(ev=>ev.summary&&(ev.summary.indexOf('עבודה')===0||ev.summary==='מילואים')&&!known.has(ev.id));
+    for(const ev of orphans){
+      const r=await gcalFetch(GCAL_EVENTS+'/'+encodeURIComponent(ev.id),{method:'DELETE'});
+      if(!(r.ok||r.status===404||r.status===410)) throw await gcalFail(r);
+      removed++;
+    }
+  }catch(e){ gcalStopped(e); throw e; }
+  _gcalFails=0;
+  gcalUiSet({phase:'idle',pending:gcalPending(),err:'',last:Date.now(),flash:(n||removed)?{n:n+removed}:_gcalUi.flash});
+  return {n, bad, removed, total:ids.length};
+}
+
+// ── The runner ──
+// What the rest of the app may know about it: phase 'idle' | 'syncing' |
+// 'offline' | 'auth' | 'retry' | 'error', how many items wait, when it last
+// got through, and `flash`, a new object each time a run wrote something.
+const _gcalUi = {phase:'idle',pending:0,last:0,err:'',flash:null};
+const _gcalSubs = new Set();
+function gcalUiSet(patch){ Object.assign(_gcalUi,patch); _gcalSubs.forEach(f=>{ try{ f({..._gcalUi}); }catch(e){} }); }
+
+let _gcalTimer=null, _gcalDue=0, _gcalBusy=false, _gcalAgain=false, _gcalFails=0, _gcalChain=Promise.resolve();
+// soft: keep an earlier wake-up that is already set (a retry must not push back a fresh change)
+function gcalArm(ms, soft){
+  const due=Date.now()+ms;
+  if(soft&&_gcalTimer&&_gcalDue<=due) return;
+  clearTimeout(_gcalTimer);
+  _gcalDue=due;
+  _gcalTimer=setTimeout(()=>{ _gcalTimer=null; gcalRun(); },ms);
+}
+function gcalKick(ms){ gcalArm(ms==null?GCAL_WAIT:ms,false); }
+// One calendar writer at a time: in this tab by queueing, across tabs by a
+// shared lock where the browser has one. The manual sync button uses it too.
+function gcalExclusive(fn){
+  const locked=()=>(navigator.locks&&navigator.locks.request)?navigator.locks.request('mishmarot-gcal',()=>fn()):fn();
+  const p=_gcalChain.then(locked,locked);
+  _gcalChain=p.then(()=>{},()=>{});
+  return p;
+}
+async function gcalRun(){
+  if(_gcalBusy){ _gcalAgain=true; return; }
+  _gcalBusy=true;
+  try{
+    do{ _gcalAgain=false; await gcalExclusive(gcalRunOnce); }while(_gcalAgain);
+  }catch(e){}
+  finally{ _gcalBusy=false; }
+}
+// 2, 4, 8 … 64 seconds, as Google asks. After six failures in a row it stops
+// trying on its own and waits for a real reason: a change, a sign-in, the
+// signal coming back, the app being opened.
+function gcalRetryLater(){
+  if(++_gcalFails>6) return;
+  gcalArm(Math.min(1000*Math.pow(2,_gcalFails),64000)+Math.floor(Math.random()*1000),true);
+}
+// A run could not go on. Nothing is dropped; what the app shows, and whether
+// it tries again by itself, depends on why.
+function gcalStopped(e){
+  const pending=gcalPending();
+  if(e.kind==='auth'){ clearGTok(); gcalNeedSignIn(); return; }
+  if(e.kind==='network'){ gcalUiSet({phase:'offline',pending}); gcalRetryLater(); return; }
+  if(e.kind==='rate'||e.kind==='server'){ gcalUiSet({phase:'retry',pending}); gcalRetryLater(); return; }
+  // No permission for the calendar, or storage that cannot be read: trying
+  // again changes nothing until the user does something about it
+  gcalUiSet({phase:'error',pending,err:(e.kind==='scope'||e.kind==='local')?e.kind:(e.message||('HTTP '+e.status))});
+}
+async function gcalRunOnce(){
+  if(!_gcalSetShifts) return;            // the app is not up yet: an event id would have nowhere to be saved
+  if(!gcalPending()){ if(_gcalUi.phase!=='idle'||_gcalUi.pending) gcalUiSet({phase:'idle',pending:0,err:''}); return; }
+  const st=lsJson('sw_settings',{})||{};
+  if(!st.gConnected){ gcalUiSet({phase:'idle',pending:gcalPending()}); return; }   // signed out on purpose: wait quietly
+  if(navigator.onLine===false){ gcalUiSet({phase:'offline',pending:gcalPending()}); return; }
+  if(!gTokFresh()){ gcalNeedSignIn(); return; }
+  gcalUiSet({phase:'syncing',pending:gcalPending(),err:''});
+  let wrote=0; const report={};
+  try{
+    wrote+=await gcalFlushDeletes();
+    const ids=gcalOrder(Object.keys(gcalDirty()));
+    if(ids.length){
+      const byHex=await gcalPalette();
+      for(const sid of ids){
+        wrote+=await gcalSyncShift(sid,byHex,report);
+        if(ids.length>3) gcalUiSet({pending:gcalPending()});
+        if(ids.length>10) await new Promise(r=>setTimeout(r,GCAL_PACE));
+      }
+      wrote+=await gcalFlushDeletes();     // whatever a vanished shift left behind
+    }
+  }catch(e){
+    if(wrote) gcalUiSet({last:Date.now()});
+    gcalStopped(e);
+    return;
+  }
+  const left=gcalPending();
+  if(!report.bad) _gcalFails=0;
+  gcalUiSet({
+    phase:report.bad&&!_gcalAgain?'error':'idle', pending:left, err:report.bad||'',
+    last:wrote?Date.now():_gcalUi.last, flash:wrote?{n:wrote}:_gcalUi.flash
+  });
+  // Something still waits: an item Google refused is tried again later, not in a
+  // loop; anything else arrived during this run and goes out after the usual pause
+  if(left&&!_gcalAgain){ if(report.bad) gcalRetryLater(); else gcalArm(GCAL_WAIT,true); }
 }
 async function uploadFileToDrive(file,meta){
   const boundary='-------314159265358979323846';
@@ -688,22 +1204,28 @@ function activeGcid(settings){
 function googleConnect(settings, onDone) {
   const done = t => onDone && onDone(t||null);
   const g = window.google && window.google.accounts && window.google.accounts.oauth2;
-  if (!g) { alert('ספריית Google טרם נטענה. נסה שוב בעוד רגע.'); done(null); return; }
+  if (!g) { gLoadGis(); alert('ספריית Google טרם נטענה. נסה שוב בעוד רגע.'); done(null); return; }
   const cid = activeGcid(settings);
   if (!cid) { alert('חסר Google Client ID בהגדרות.'); done(null); return; }
   try {
-    g.initTokenClient({
+    const cfg = {
       client_id: cid.trim(),
-      scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events',
+      scope: GSCOPE,
       callback: r => {
         if (r.error) { alert('שגיאת התחברות: ' + r.error); done(null); return; }
         saveGTok(r.access_token);
         done(r.access_token);
-      }
-      // Empty prompt reuses a grant that already exists and only asks when it
-      // does not. 'consent' forced the full Google consent screen — and with it
-      // the unverified-app warning — on every single sign-in.
-    }).requestAccessToken({ prompt: '' });
+      },
+      // Google's window could not open, or was closed: answer anyway, or a
+      // caller waiting on onDone waits for ever
+      error_callback: () => done(null)
+    };
+    // Naming the account lets Google skip its "choose an account" step
+    if (settings && settings.gAccount && settings.gAccount.email) cfg.login_hint = settings.gAccount.email;
+    // Empty prompt reuses a grant that already exists and only asks when it
+    // does not. 'consent' forced the full Google consent screen — and with it
+    // the unverified-app warning — on every single sign-in.
+    g.initTokenClient(cfg).requestAccessToken({ prompt: '' });
   } catch(e) { alert('שגיאת התחברות: ' + e.message); done(null); }
 }
 
@@ -748,6 +1270,17 @@ function useLS(key, def) {
     try { const s=localStorage.getItem(key); return s ? JSON.parse(s) : def; }
     catch(e) { return def; }
   });
+  // With the app open in two tabs, each used to keep its own copy and the last
+  // one to save wrote over the other. A tab now takes up what another tab saved
+  // (the browser tells every tab but the one that wrote).
+  useEffect(()=>{
+    const on=e=>{
+      if(e.key!==key||e.newValue==null) return;
+      try{ setV(JSON.parse(e.newValue)); }catch(_){}
+    };
+    window.addEventListener('storage',on);
+    return ()=>window.removeEventListener('storage',on);
+  },[key]);
   const set = useCallback(next => {
     setV(prev => {
       const val = typeof next==='function' ? next(prev) : next;
@@ -1843,6 +2376,15 @@ function JobsPage({jobs,setJobs,shifts,setShifts}) {
     if(editing){
       const oldJob=editing, newJob={...editing,...data};
       setJobs(j=>j.map(x=>x.id===editing.id?newJob:x));
+      // An event shows the job's name and colour, and the job's hours when the
+      // shift has none of its own. Shifts from today on that are already in the
+      // calendar follow such a change; nothing new is created, the past is left.
+      const look=oldJob.name!==newJob.name||oldJob.color!==newJob.color||(oldJob.rateType==='miluim')!==(newJob.rateType==='miluim');
+      const hrs=(oldJob.startTime||'')!==(newJob.startTime||'')||(oldJob.endTime||'')!==(newJob.endTime||'');
+      if(look||hrs){
+        const t=todayS();
+        gcalMark((shifts||[]).filter(s=>s.jobId===editing.id&&s.gcalId&&s.date>=t&&(look||!s.startTime||!s.endTime)).map(s=>s.id),2);
+      }
       if((shifts||[]).some(s=>s.jobId===editing.id)) setApplyModal({job:newJob,oldJob});
     } else {
       setJobs(j=>[...j,{id:genId(),...data}]);
@@ -1858,11 +2400,7 @@ function JobsPage({jobs,setJobs,shifts,setShifts}) {
   // Permanent delete — optionally removes the job's shifts too (incl. their calendar events)
   const purge = withShifts => {
     const job=purgeJob;
-    if(withShifts){
-      const gids=shifts.filter(s=>s.jobId===job.id&&s.gcalId).map(s=>s.gcalId);
-      if(gids.length){ enqueueGcalDel(gids); processGcalDelQueue(); }
-      setShifts(arr=>arr.filter(s=>s.jobId!==job.id));
-    }
+    if(withShifts) setShifts(arr=>arr.filter(s=>s.jobId!==job.id));   // their calendar events go with them
     setJobs(j=>j.filter(x=>x.id!==job.id));
     setPurgeJob(null);
   };
@@ -1883,7 +2421,7 @@ function JobsPage({jobs,setJobs,shifts,setShifts}) {
         if(!travel || travel===(oldJob.travelPerDay||0)) travel=job.travelPerDay||0;
       }
       return {...s,startTime:st,endTime:et,hours:hrs,earnings:earn,travel};
-    }));
+    }),'existing');   // in the calendar, only shifts that already have an event move
     setApplyModal(null);
   };
   return html`<div class="space-y-4">
@@ -2152,11 +2690,9 @@ function ShiftsPage({shifts,setShifts,jobs}) {
     setShifts(s=>editing?s.map(x=>x.id===editing.id?{...x,...data}:x):[...s,{id:genId(),...data}]);
     setModal(null);
   };
-  // Remove shifts and also delete their Google Calendar events (if synced)
-  const removeShifts=idSet=>{
-    shifts.forEach(s=>{ if(idSet.has(s.id)&&s.gcalId) deleteGcalEvent(s.gcalId); });
-    setShifts(s=>s.filter(x=>!idSet.has(x.id)));
-  };
+  // Remove shifts. Their Google Calendar events go with them: every change to
+  // the shifts is seen by gcalNoteChange, so no call is needed here.
+  const removeShifts=idSet=>setShifts(s=>s.filter(x=>!idSet.has(x.id)));
   const del=id=>{
     if(confirm('למחוק משמרת זו?')) {
       removeShifts(new Set([id]));
@@ -2915,7 +3451,7 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
   const [busy,   setBusy]   = useState(false);
 
   const clientId = activeGcid(settings);
-  const SCOPE    = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
+  const SCOPE    = GSCOPE;
   const FILE     = 'shifts_backup.json';
 
   const setTok = t => { if(t) saveGTok(t); else clearGTok(); setToken(t); };
@@ -2950,7 +3486,6 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
         if (r.error) { setStatus('שגיאה: '+r.error); return; }
         setTok(r.access_token);
         setStatus('מחובר ✓');
-        processGcalDelQueue();
       }
     });
     return _gClient;
@@ -3026,8 +3561,14 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
       const d = await r.json();
       const idOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]+$/.test(v);
       if (Array.isArray(d.jobs))    setJobs(d.jobs.filter(j=>j&&typeof j==='object'));
-      if (Array.isArray(d.shifts))  setShifts(d.shifts.filter(s=>s&&typeof s==='object'&&typeof s.date==='string')
-        .map(s=>idOk(s.gcalId)?s:{...s,gcalId:undefined}));
+      // A restore is not an edit: the calendar is left exactly as it is (the false)
+      const usesCal=shifts.some(s=>s.gcalId)||(Array.isArray(d.shifts)&&d.shifts.some(s=>s&&idOk(s.gcalId)));
+      if (Array.isArray(d.shifts)){
+        const list=d.shifts.filter(s=>s&&typeof s==='object'&&typeof s.date==='string')
+          .map(s=>idOk(s.gcalId)?s:{...s,gcalId:undefined});
+        setShifts(list,false);
+        gcalAfterRestore(list);
+      }
       // A payment marked without a payslip has no file, so it carries no link at all
       if (Array.isArray(d.payslips))setPayslips(d.payslips
         .filter(p=>p&&typeof p==='object'&&typeof p.month==='string'&&(p.noFile||(safeUrl(p.driveLink)&&idOk(p.driveFileId))))
@@ -3036,10 +3577,11 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
         .filter(x=>x&&typeof x==='object'&&typeof x.date==='string'&&typeof x.amount==='number')
         .map(x=>(x.driveLink&&safeUrl(x.driveLink)&&idOk(x.driveFileId))?x:{...x,driveLink:undefined,driveFileId:undefined}));
       if (d.settings&&typeof d.settings==='object'){
-        const {darkMode,gClientId,gConnected,...rest}=d.settings;
+        // Whether the calendar updates by itself is this device's choice, not the backup's
+        const {darkMode,gClientId,gConnected,gcalAuto,...rest}=d.settings;
         setSettings(s=>({...s,...rest}));
       }
-      setStatus('שוחזר בהצלחה ✓');
+      setStatus('שוחזר בהצלחה ✓'+(usesCal?' · השחזור לא שינה את היומן. כדי ליישר אותו: "סנכרן טווח ליומן" בכרטיס היומן.':''));
     } catch(e) { setStatus('שגיאת שחזור: '+e.message); }
     setBusy(false);
   };
@@ -3056,7 +3598,7 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
           </div>
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" title="מחובר"></span>
         </div>
-        <button onClick=${()=>{setTok(null);setAcct(null);setStatus('');setSettings(s=>({...s,gConnected:false,gAccount:null}));}}
+        <button onClick=${()=>{setTok(null);setAcct(null);setStatus('');setSettings(s=>({...s,gConnected:false,gAccount:null}));gcalClearPending();}}
           class="w-full bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-200">
           <${Icon} name="x" size=${13}/> התנתק מ-Google</button>
         <div class="grid grid-cols-2 gap-2">
@@ -3104,117 +3646,100 @@ function GoogleCalendarSection({jobs,shifts,setShifts,settings,setSettings}) {
   const pickLabel=pickFrom===pickTo?dm(pickFrom):dm(pickFrom)+' – '+dm(pickTo);
 
   const rem=(settings&&settings.gcalReminders)||{};
-  const setRem=(k,v)=>setSettings(s=>({...s,gcalReminders:{dayBefore:true,atStart:true,...(s.gcalReminders||{}),[k]:v}}));
-  const buildOverrides=()=>{
-    const o=[];
-    if(rem.dayBefore!==false) o.push({method:'popup',minutes:1440});
-    if(rem.atStart!==false)   o.push({method:'popup',minutes:0});
-    return o;
+  const connected=!!(settings&&settings.gConnected);
+  const auto=gcalAutoOn(settings);
+  const ui=useGcalUi();
+  const setRem=(k,v)=>{
+    setSettings(s=>({...s,gcalReminders:{dayBefore:true,atStart:true,...(s.gcalReminders||{}),[k]:v}}));
+    // A reminder only matters for what is still ahead: upcoming shifts already
+    // in the calendar take the new setting by themselves
+    const t=todayS();
+    gcalMark(shifts.filter(s=>s.gcalId&&s.date>=t).map(s=>s.id),2);
+  };
+  const setAuto=on=>{
+    setSettings(s=>({...s,gcalAuto:on}));
+    if(!on) gcalClearPending();
+    else if(!gTokFresh()) googleConnect(settings);   // this tap is a moment Google's window may open
   };
 
-  // The account's own event palette, read once per sync. Google added 13 event
-  // colours in 2026 without documenting their ids, so a job colour is matched
-  // by hex against what this calendar actually offers; failing that (or if the
-  // read is refused) the classic id from GCAL_COLORS is used, which always works.
-  const loadEventPalette = async () => {
-    const byHex={};
-    try{
-      const r=await fetch('https://www.googleapis.com/calendar/v3/colors',{headers:{Authorization:'Bearer '+_gToken}});
-      if(r.ok){ const j=await r.json(); const ev=(j&&j.event)||{};
-        for(const id in ev){ const bg=ev[id]&&ev[id].background; if(bg) byHex[bg.toLowerCase()]=id; } }
-    }catch(e){}
-    return byHex;
-  };
-  const gcalColorId = (job, byHex) => {
-    const hex=((job&&job.color)||'').toLowerCase();
-    if(hex&&byHex&&byHex[hex]) return byHex[hex];
-    const c=gcalColor(job&&job.color)||gcalColor(job&&nearestColor(job.color||COLORS[0]));
-    return (c&&c.gcal)||'11';
-  };
-
-  const syncOne = async (s, byHex) => {
-    const job=findJob(jobs,s.jobId);
-    const isMil=job&&job.rateType==='miluim';
-    const title=isMil?'מילואים':'עבודה'+(job?' – '+job.name:'');
-    const st=s.startTime||(job&&job.startTime)||'08:00';
-    const et=s.endTime||(job&&job.endTime)||'16:00';
-    let endDate=s.date;
-    if(et<=st){ const nd=new Date(s.date+'T12:00:00'); nd.setDate(nd.getDate()+1); endDate=nd.toISOString().slice(0,10); }
-    const ov=buildOverrides();
-    const body={
-      summary:title, colorId:gcalColorId(job,byHex),
-      start:{dateTime:s.date+'T'+st+':00', timeZone:'Asia/Jerusalem'},
-      end:{dateTime:endDate+'T'+et+':00', timeZone:'Asia/Jerusalem'},
-      reminders:{useDefault:false, overrides:ov}
-    };
-    const base='https://www.googleapis.com/calendar/v3/calendars/primary/events';
-    if(s.gcalId){
-      const r=await fetch(base+'/'+encodeURIComponent(s.gcalId),
-        {method:'PATCH',headers:{Authorization:'Bearer '+_gToken,'Content-Type':'application/json'},body:JSON.stringify(body)});
-      if(r.ok){ const j=await r.json(); return j.id; }
-    }
-    const r=await fetch(base,
-      {method:'POST',headers:{Authorization:'Bearer '+_gToken,'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const j=await r.json();
-    if(j.error) throw new Error(j.error.message||'שגיאה');
-    return j.id;
-  };
-
-  // One button: adds/updates shifts AND removes deleted ones — only within the chosen range
-  const sync = async () => {
-    if(!_gToken){ alert('התחבר תחילה ל-Google בכרטיס "גיבוי Google Drive" למעלה'); return; }
+  // What the manual button covers: which shifts, and the same span as times
+  const rangeFor=()=>{
     const now=new Date(), y=now.getFullYear(), m=now.getMonth();
-    let list, rMin, rMax;
     // Exclusive upper bound: midnight at the start of the day after the last one
     const dayAfter=d=>{const x=new Date(d+'T00:00:00'); x.setDate(x.getDate()+1); return x.toISOString();};
-    if(scope==='month'){
-      list=shifts.filter(s=>{const[a,b]=s.date.split('-').map(Number);return a===y&&b===m+1;});
-      rMin=new Date(y,m,1).toISOString(); rMax=new Date(y,m+1,1).toISOString();
-    } else if(scope==='future'){
-      list=shifts.filter(s=>s.date>=todayS());
-      rMin=new Date(todayS()+'T00:00:00').toISOString(); rMax=new Date(Date.now()+2*365*864e5).toISOString();
-    } else if(scope==='custom'){
+    if(scope==='month') return [s=>{const[a,b]=s.date.split('-').map(Number);return a===y&&b===m+1;},
+      new Date(y,m,1).toISOString(), new Date(y,m+1,1).toISOString()];
+    if(scope==='future'){ const t=todayS(); return [s=>s.date>=t,
+      new Date(t+'T00:00:00').toISOString(), new Date(Date.now()+2*365*864e5).toISOString()]; }
+    if(scope==='custom'){
       // Tolerate the ends arriving in either order
       const a=pickFrom<pickTo?pickFrom:pickTo, b=pickFrom<pickTo?pickTo:pickFrom;
-      list=shifts.filter(s=>s.date>=a&&s.date<=b);
-      rMin=new Date(a+'T00:00:00').toISOString(); rMax=dayAfter(b);
-    } else {
-      list=shifts.slice();
-      rMin=new Date(Date.now()-3*365*864e5).toISOString(); rMax=new Date(Date.now()+2*365*864e5).toISOString();
+      return [s=>s.date>=a&&s.date<=b, new Date(a+'T00:00:00').toISOString(), dayAfter(b)];
     }
-    setBusy(true); setStatus('מסנכרן...');
-    try{
-      await processGcalDelQueue();
-      // 1) add / update events for existing shifts in range
-      const idMap={};
-      const byHex=await loadEventPalette();
-      for(const s of list){ idMap[s.id]=await syncOne(s,byHex); }
-      const updated=shifts.map(x=>idMap[x.id]?{...x,gcalId:idMap[x.id]}:x);
-      setShifts(()=>updated);
-      // 2) remove orphaned "עבודה" events inside the chosen range (shifts that were deleted)
-      const known=new Set(updated.filter(s=>s.gcalId).map(s=>s.gcalId));
-      let items=[], pageToken='';
-      do{
-        const u='https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=250&singleEvents=true'
-          +'&timeMin='+encodeURIComponent(rMin)+'&timeMax='+encodeURIComponent(rMax)
-          +(pageToken?'&pageToken='+encodeURIComponent(pageToken):'');
-        const r=await fetch(u,{headers:{Authorization:'Bearer '+_gToken}});
-        const j=await r.json();
-        if(j.error) throw new Error(j.error.message||'שגיאה');
-        items=items.concat(j.items||[]); pageToken=j.nextPageToken||'';
-      }while(pageToken);
-      const orphans=items.filter(ev=>ev.summary&&(ev.summary.indexOf('עבודה')===0||ev.summary==='מילואים')&&!known.has(ev.id));
-      for(const ev of orphans){
-        await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/'+encodeURIComponent(ev.id),
-          {method:'DELETE',headers:{Authorization:'Bearer '+_gToken}});
-      }
-      setStatus('סונכרן ✓ · נוספו/עודכנו '+list.length+' · הוסרו '+orphans.length);
-    }catch(e){ setStatus('שגיאה: '+e.message+' (ודא שהפעלת Calendar API וחיברת מחדש)'); }
-    setBusy(false);
+    return [()=>true, new Date(Date.now()-3*365*864e5).toISOString(), new Date(Date.now()+2*365*864e5).toISOString()];
   };
 
+  // One button: adds/updates shifts AND removes deleted ones — only within the
+  // chosen range. It shares the runner's lock and its request rules, so it can
+  // run while the automatic sync is busy without either undoing the other.
+  const runSync = async () => {
+    setBusy(true); setStatus('מסנכרן...');
+    try{
+      const [inRange,rMin,rMax]=rangeFor();
+      const res=await gcalExclusive(()=>gcalSyncRange(inRange,rMin,rMax));
+      setStatus('סונכרן ✓ · נוספו או עודכנו '+res.n+' · הוסרו '+res.removed+(res.bad?' · '+res.bad+' לא נשלחו':''));
+    }catch(e){
+      setStatus('שגיאה: '+gcalErrText(e)+'. הסנכרון לא הושלם, ואירועים ישנים לא נמחקו.');
+    }
+    setBusy(false);
+  };
+  // The press itself is the one moment Google's window may open, so a sign-in
+  // that has run out is renewed here and the sync carries on by itself
+  const sync = () => {
+    if(gTokFresh()) return runSync();
+    if(!connected){ alert('התחבר תחילה ל-Google בכרטיס "גיבוי Google Drive" למעלה'); return; }
+    setStatus('מתחבר ל-Google...');
+    googleConnect(settings,t=>{ if(t) runSync(); else setStatus('שגיאה: ההתחברות ל-Google לא הושלמה'); });
+  };
+
+  // The line under the switch: what the calendar sync is doing right now
+  const line=(()=>{
+    if(!connected) return {t:'חבר קודם חשבון Google בכרטיס "גיבוי Google Drive" למעלה.'};
+    const n=ui.pending, wait=n===1?'שינוי אחד ממתין':n+' שינויים ממתינים';
+    if(ui.phase==='syncing') return {t:'מעדכן את היומן…'+(n>3?' נותרו '+n:'')};
+    if(n>0&&ui.phase==='auth') return {t:'צריך להתחבר שוב ל-Google כדי לעדכן את היומן. '+wait+'.',b:'התחבר',warn:1};
+    if(n>0&&ui.phase==='offline') return {t:'אין רשת. היומן יתעדכן כשהרשת תחזור. '+wait+'.',warn:1};
+    if(n>0&&ui.phase==='retry') return {t:'Google עמוס כרגע. האפליקציה תנסה שוב בעצמה. '+wait+'.',b:'נסה עכשיו',warn:1};
+    if(ui.phase==='error'){
+      if(ui.err==='scope') return {t:'שגיאה: אין הרשאה ליומן. התנתק מ-Google, התחבר מחדש ואשר גישה ליומן.',err:1};
+      if(ui.err==='local') return {t:'שגיאה: לא ניתן לקרוא את המשמרות השמורות במכשיר. היומן לא שונה.',err:1};
+      return {t:'שגיאה: היומן לא עודכן'+(ui.err?' ('+ui.err+')':'')+'.',b:n>0?'נסה שוב':'',err:1};
+    }
+    if(n>0) return {t:wait+' לעדכון ביומן.',b:'עדכן עכשיו'};
+    if(!auto) return {t:'כבוי. היומן מתעדכן רק בלחיצה על "סנכרן טווח ליומן" למטה. משמרת שמחקת יורדת מהיומן בכל מקרה.'};
+    if(ui.last) return {t:'היומן מעודכן ✓ · עדכון אחרון '+new Date(ui.last).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})};
+    return {t:'פועל. שינוי במשמרת יופיע ביומן תוך כמה שניות.'};
+  })();
+
   return html`<div class="space-y-3">
-    <p class="text-xs text-gray-500">סנכרון דו-כיווני בטווח שתבחר: משמרות חדשות יתווספו/יעודכנו ביומן Google כאירועים <span class="font-medium">בצבע של המשרה</span> (בשעות המשרה), ומשמרות שמחקת יוסרו מהיומן.</p>
+    <p class="text-xs text-gray-500">המשמרות נכתבות ליומן Google שלך כאירועים <span class="font-medium">בצבע של המשרה</span> ובשעות המשמרת. משמרת שמחקת יורדת גם מהיומן. שינוי שתעשה ביומן עצמו לא חוזר לאפליקציה.</p>
+    <div class="bg-slate-50 rounded-lg p-3 space-y-2">
+      <label class="flex items-center justify-between cursor-pointer select-none">
+        <span class="text-sm font-medium text-gray-700">עדכון אוטומטי של היומן</span>
+        <input type="checkbox" checked=${auto} disabled=${!connected} onChange=${e=>setAuto(e.target.checked)} class="w-4 h-4 rounded"/>
+      </label>
+      <p class="text-[11px] text-gray-500 leading-5">
+        כשזה פועל, משמרת שתוסיף, תשנה או תמחק מתעדכנת ביומן מיד, בלי ללחוץ על סנכרון. רק הימים ששינית מתעדכנים, ומשמרות קיימות לא נשלחות מעצמן.
+        שינוי בשם או בצבע של משרה, או בתזכורות, מתעדכן באירועים מהיום והלאה.
+        בערך פעם בשעה ייתכן שחלון קטן של Google ייפתח לרגע אחרי שמירה. זה תקין.
+        פרטים ב<a href="./legal.html#privacy" class="text-blue-600 underline">מדיניות הפרטיות</a>.
+      </p>
+      <div role="status" class=${'text-xs rounded-lg px-3 py-1.5 flex items-center justify-between gap-2 '+(line.err?'bg-red-50 text-red-600':line.warn?'bg-amber-50 text-amber-700':'bg-white text-gray-600 border border-gray-100')}>
+        <span class="min-w-0">${line.t}</span>
+        ${line.b&&html`<button onClick=${()=>gcalNow(settings)}
+          class="flex-shrink-0 bg-blue-500 text-white px-2.5 py-1 rounded-lg font-semibold hover:bg-blue-600">${line.b}</button>`}
+      </div>
+    </div>
     <div class="bg-slate-50 rounded-lg p-3 space-y-2">
       <div class="text-sm font-medium text-gray-700">🔔 התראות יומן (עובדות גם כשהאפליקציה סגורה)</div>
       <label class="flex items-center justify-between cursor-pointer select-none">
@@ -3225,9 +3750,13 @@ function GoogleCalendarSection({jobs,shifts,setShifts,settings,setSettings}) {
         <span class="text-sm text-gray-600">תזכורת בתחילת המשמרת (לסמן הגעה)</span>
         <input type="checkbox" checked=${rem.atStart!==false} onChange=${e=>setRem('atStart',e.target.checked)} class="w-4 h-4 rounded"/>
       </label>
-      <p class="text-[11px] text-gray-400">ההתראה תופיע ביומן/במסך הנעילה של הטלפון עם שם המשרה. לחיצה עליה תפתח את האפליקציה. יש ללחוץ "סנכרן" למטה כדי להחיל.</p>
+      <p class="text-[11px] text-gray-400">ההתראה תופיע ביומן/במסך הנעילה של הטלפון עם שם המשרה. ${auto
+        ?'שינוי כאן חל לבד על משמרות מהיום והלאה שכבר ביומן. לאירועים ישנים: "סנכרן טווח ליומן" למטה.'
+        :'כדי להחיל שינוי כאן, לחץ "סנכרן טווח ליומן" למטה.'}</p>
     </div>
-    <div>
+    <div class="border-t border-gray-100 pt-3">
+      <div class="text-sm font-medium text-gray-700">סנכרון ידני של טווח</div>
+      <p class="text-[11px] text-gray-500 leading-5 mb-2">להעלאה ראשונה של משמרות קיימות, או לתיקון. שולח את כל המשמרות בטווח, ומוחק מהיומן אירועי "עבודה" ו"מילואים" בטווח שאין להם משמרת.</p>
       <label class="block text-sm font-medium text-gray-700 mb-1">טווח לסנכרון</label>
       <select value=${scope}
         onChange=${e=>{ const v=e.target.value; setScope(v); if(v==='custom') setPickOpen(true); }}
@@ -3277,7 +3806,7 @@ function GoogleCalendarSection({jobs,shifts,setShifts,settings,setSettings}) {
       <//>`}
     <button onClick=${sync} disabled=${busy}
       class="w-full bg-red-500 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-red-600 disabled:opacity-50 transition-colors">
-      ${busy?'...':html`<${Icon} name="calendar" size=${14}/> סנכרן ליומן Google`}</button>
+      ${busy?'...':html`<${Icon} name="calendar" size=${14}/> סנכרן טווח ליומן`}</button>
     ${status&&html`<div class=${'text-xs text-center py-1.5 px-3 rounded-lg '+(status.includes('שגיאה')?'bg-red-50 text-red-600':'bg-blue-50 text-blue-700')}>
       ${status}</div>`}
   </div>`;
@@ -4246,14 +4775,105 @@ function useReminders(shifts,settings,setShifts){
   },[shifts,settings,setShifts]);
 }
 
+// ── GcalPill (header: what the automatic calendar sync is doing) ──
+function useGcalUi(){
+  const [v,setV]=useState(()=>({..._gcalUi}));
+  useEffect(()=>{ _gcalSubs.add(setV); setV({..._gcalUi}); return ()=>{ _gcalSubs.delete(setV); }; },[]);
+  return v;
+}
+// A failure in words the user can act on
+function gcalErrText(e){
+  const k=e&&e.kind;
+  if(k==='auth')    return 'צריך להתחבר שוב ל-Google';
+  if(k==='scope')   return 'אין הרשאה ליומן. התנתק מ-Google, התחבר מחדש ואשר גישה ליומן';
+  if(k==='local')   return 'לא ניתן לקרוא את המשמרות השמורות במכשיר';
+  if(k==='network') return 'אין חיבור לאינטרנט';
+  if(k==='rate'||k==='server') return 'Google עמוס כרגע';
+  return (e&&e.message)||'לא ידועה';
+}
+// "Now", from a button: a press is a moment Google's window may open, so a
+// sign-in that has run out is renewed first. The token, once it arrives,
+// starts the run by itself.
+function gcalNow(settings){
+  if(gTokFresh()) gcalKick(0); else googleConnect(settings);
+}
+// Quiet while all is well: a short tick after a change has reached the
+// calendar, an amber word while one is waiting, red when one was refused.
+function GcalPill({settings,onSettings}){
+  const ui=useGcalUi();
+  // "Updated" is said once, briefly, each time a run has written something
+  const [done,setDone]=useState(false);
+  const seen=useRef(ui.flash);
+  useEffect(()=>{
+    if(!ui.flash||ui.flash===seen.current) return;
+    seen.current=ui.flash; setDone(true);
+    const t=setTimeout(()=>setDone(false),4000);
+    return ()=>clearTimeout(t);
+  },[ui.flash]);
+  // Waiting for a sign-in is shown only once it has lasted: a quiet renewal is
+  // usually over within seconds
+  const [late,setLate]=useState(false);
+  useEffect(()=>{
+    setLate(false);
+    if(ui.phase!=='auth') return;
+    const t=setTimeout(()=>setLate(true),4000);
+    return ()=>clearTimeout(t);
+  },[ui.phase]);
+  const n=ui.pending;
+  let pill=null;
+  if(ui.phase==='syncing') pill={t:'מעדכן יומן…'+(n>3?' נותרו '+n:''),c:'bg-blue-50 text-blue-700'};
+  else if(n>0&&ui.phase==='auth'&&late) pill={t:'יומן ממתין · הקש להתחברות',c:'bg-amber-100 text-amber-700',
+    go:()=>googleConnect(settings),label:'היומן ממתין להתחברות ל-Google. הקש כדי להתחבר'};
+  else if(n>0&&ui.phase==='offline') pill={t:'יומן ממתין לרשת',c:'bg-amber-100 text-amber-700'};
+  else if(n>0&&ui.phase==='retry') pill={t:'יומן ממתין',c:'bg-amber-100 text-amber-700'};
+  else if(ui.phase==='error') pill={t:'שגיאה ביומן · הקש',c:'bg-red-50 text-red-600',
+    go:onSettings,label:'היומן לא עודכן. הקש לפרטים בהגדרות'};
+  // never "updated" while something is still waiting
+  else if(done&&n===0) pill={t:'היומן עודכן ✓',c:'bg-emerald-100 text-emerald-700'};
+  const cls='text-[10px] font-medium px-1.5 py-0.5 rounded-full whitespace-nowrap ';
+  // The wrapper is always in the page, so a screen reader hears the text change
+  return html`<span role="status" aria-live="polite">
+    ${pill&&(pill.go
+      ? html`<button onClick=${pill.go} aria-label=${pill.label} class=${cls+pill.c}>${pill.t}</button>`
+      : html`<span class=${cls+pill.c}>${pill.t}</span>`)}
+  </span>`;
+}
+
 // ── App ──────────────────────────────────────────────────────
 function App() {
   const [jobs,    setJobs]    =useLS('sw_jobs',    []);
-  const [shifts,  setShifts]  =useLS('sw_shifts',  []);
+  const [shifts,  setShiftsRaw]=useLS('sw_shifts',  []);
   const [payslips,setPayslips]=useLS('sw_payslips',[]);
   const [expenses,setExpenses]=useLS('sw_expenses',[]);
   const [settings,setSettings]=useLS('sw_settings',{creditPoints:2.25,darkMode:false,gClientId:'365339624558-7t7arbt13od0i1frr0i3v0ernhsq6mhv.apps.googleusercontent.com'});
   const [tab,     setTab]     =useState('dashboard');
+
+  // Every change to the shifts, from whichever screen, goes through this one
+  // setter. It hands the list as it was and as it now is to the calendar sync,
+  // so no screen has to remember to. See gcalNoteChange for what `how` means.
+  const setShifts=useCallback((next,how)=>{
+    let before, after;
+    setShiftsRaw(prev=>{ before=prev; return (after=typeof next==='function'?next(prev):next); });
+    if(before!==undefined) gcalNoteChange(before,after,how);
+  },[setShiftsRaw]);
+  _gcalSetShifts=setShiftsRaw;
+  _gcalAuto=gcalAutoOn(settings);
+  // Offered once to someone who already sends shifts to the calendar. The
+  // answer, either way, is kept in the settings, so it is never asked again.
+  const autoOffer=settings.gcalAuto==null&&!!settings.gConnected&&shifts.some(s=>s.gcalId);
+
+  // The calendar runner is woken when the app opens (something may still be
+  // waiting from last time), when the signal returns and when the app comes
+  // back to the front — and once more as it is put away, so a change saved a
+  // moment before closing still leaves the phone.
+  useEffect(()=>{
+    gcalKick(1500);
+    const on=()=>{ gLoadGis(); gcalKick(0); };
+    const vis=()=>{ if(document.visibilityState==='hidden') gcalRun(); else gcalKick(0); };
+    window.addEventListener('online',on);
+    document.addEventListener('visibilitychange',vis);
+    return ()=>{ window.removeEventListener('online',on); document.removeEventListener('visibilitychange',vis); };
+  },[]);
 
   const darkMode=!!(settings&&settings.darkMode);
   const toggleDark=()=>setSettings(s=>({...s,darkMode:!s.darkMode}));
@@ -4307,8 +4927,8 @@ function App() {
       try{
         window.google.accounts.oauth2.initTokenClient({
           client_id:activeGcid(settings),
-          scope:'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events',
-          callback:r=>{ if(!r.error){ saveGTok(r.access_token); processGcalDelQueue(); } }
+          scope:GSCOPE,
+          callback:r=>{ if(!r.error) saveGTok(r.access_token); }
         }).requestAccessToken({prompt:''});
       }catch(e){}
     };
@@ -4340,9 +4960,10 @@ function App() {
       <div class="max-w-2xl mx-auto px-4">
         <div class="flex items-center justify-between py-3">
           <div>
-            <div class="font-bold text-gray-800 flex items-center gap-1.5">
+            <div class="font-bold text-gray-800 flex items-center gap-1.5 flex-wrap">
               מעקב משמרות
               ${!online&&html`<span class="text-[10px] font-medium bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full">לא מקוון</span>`}
+              <${GcalPill} settings=${settings} onSettings=${()=>setTab('settings')}/>
             </div>
             <div class="text-xs text-gray-400">${greetLine}</div>
           </div>
@@ -4369,6 +4990,14 @@ function App() {
       </div>
     </header>
     <main id="main" tabindex="-1" class="max-w-2xl mx-auto px-4 py-5" style=${{outline:'none'}}>
+      ${autoOffer&&html`
+        <div class="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2.5 mb-4 text-xs text-blue-700 flex items-center gap-2 flex-wrap" role="note">
+          <span class="flex-1 min-w-0 leading-5"><b>חדש:</b> יומן Google יכול להתעדכן לבד אחרי כל שינוי במשמרות. רק הימים ששינית מתעדכנים.</span>
+          <button onClick=${()=>setSettings(s=>({...s,gcalAuto:false}))}
+            class="flex-shrink-0 underline font-semibold">לא עכשיו</button>
+          <button onClick=${()=>{ setSettings(s=>({...s,gcalAuto:true})); if(!gTokFresh()) googleConnect(settings); }}
+            class="flex-shrink-0 bg-blue-500 text-white px-3 py-1 rounded-lg font-semibold hover:bg-blue-600">הפעל</button>
+        </div>`}
       <div class="fade">
         ${tab==='dashboard'&&html`<${DashboardPage} shifts=${shifts} setShifts=${setShifts} jobs=${jobs} settings=${settings} payslips=${payslips} expenses=${expenses} setTab=${setTab}/>`}
         ${tab==='shifts'   &&html`<${ShiftsPage}    shifts=${shifts} setShifts=${setShifts} jobs=${jobs}/>`}
