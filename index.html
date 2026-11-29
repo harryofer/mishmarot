@@ -514,7 +514,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '4.6';
+const APP_VERSION = '5.1';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -1958,7 +1958,7 @@ function DayModal({date,shifts,jobs,onEditShift,onDeleteShift,onAddShift,onToggl
 }
 
 // ── UnconfirmedPanel (past shifts never marked as attended) ──
-function UnconfirmedPanel({shifts,jobs,onMarkArrived,onOpenDay}) {
+function UnconfirmedPanel({shifts,jobs,onMarkArrived,onNotArrived,onOpenDay}) {
   const [open,setOpen]=useState(false);
   const [sel,setSel]=useState(()=>new Set());
   const [scope,setScope]=useState('all'); // 'all' | 'month'
@@ -1985,6 +1985,17 @@ function UnconfirmedPanel({shifts,jobs,onMarkArrived,onOpenDay}) {
   const allSelected=sel.size===pending.length;
   const toggle=id=>setSel(p=>{const n=new Set(p); n.has(id)?n.delete(id):n.add(id); return n;});
   const applySel=()=>{ if(sel.size){ onMarkArrived(new Set(sel),true); setSel(new Set()); } };
+  // A shift that never happened has no place in the month's pay, so "didn't
+  // arrive" removes it outright — its calendar event too — after one confirm.
+  const notArrived=ids=>{
+    if(!onNotArrived||!ids.size) return;
+    const msg=ids.size===1
+      ? 'לסמן שלא הגעת? המשמרת תימחק (גם מיומן Google).'
+      : 'לסמן שלא הגעת ל-'+ids.size+' משמרות? הן יימחקו (גם מיומן Google).';
+    if(!confirm(msg)) return;
+    onNotArrived(new Set(ids));
+    setSel(p=>{const n=new Set(p); ids.forEach(id=>n.delete(id)); return n;});
+  };
   const applyAll=()=>{
     if(!confirm('לסמן שהגעת לכל '+pending.length+' המשמרות?')) return;
     onMarkArrived(new Set(pending.map(s=>s.id)),true);
@@ -1995,7 +2006,7 @@ function UnconfirmedPanel({shifts,jobs,onMarkArrived,onOpenDay}) {
     <button onClick=${()=>setOpen(o=>!o)} class="w-full flex items-center justify-between p-3 text-right">
       <div class="flex items-center gap-2">
         <span class="text-amber-500 text-xs">●</span>
-        <span class="text-sm font-semibold text-amber-800">${pending.length} משמרות ללא אישור הגעה</span>
+        <span class="text-sm font-semibold text-amber-800">${pending.length===1?'משמרת אחת':pending.length+' משמרות'} ללא אישור הגעה</span>
       </div>
       <span class="text-xs text-amber-600">${open?'▲':'▼'}</span>
     </button>
@@ -2024,6 +2035,8 @@ function UnconfirmedPanel({shifts,jobs,onMarkArrived,onOpenDay}) {
                 ${new Date(s.date+'T12:00:00').toLocaleDateString('he-IL',{weekday:'short',day:'numeric',month:'long'})}
               </div>
             </div>
+            ${onNotArrived&&html`<button onClick=${()=>notArrived(new Set([s.id]))}
+              class="flex-shrink-0 text-[11px] px-2 py-1 rounded-lg bg-white text-red-600 border border-red-200 font-medium hover:bg-red-50">לא הגעתי</button>`}
             <button onClick=${()=>onMarkArrived(new Set([s.id]),true)}
               class="flex-shrink-0 text-[11px] px-2 py-1 rounded-lg bg-blue-500 text-white font-medium hover:bg-blue-600">הגעתי</button>
           </div>`;
@@ -2033,11 +2046,15 @@ function UnconfirmedPanel({shifts,jobs,onMarkArrived,onOpenDay}) {
       <div class="grid grid-cols-2 gap-2 pt-1">
         <button onClick=${applySel} disabled=${sel.size===0}
           class="bg-blue-500 text-white py-2 rounded-lg text-xs font-semibold hover:bg-blue-600 disabled:opacity-40">
-          סמן נבחרות (${sel.size})</button>
+          הגעתי לנבחרות (${sel.size})</button>
+        ${onNotArrived&&html`<button onClick=${()=>notArrived(sel)} disabled=${sel.size===0}
+          class="bg-white text-red-600 border border-red-200 py-2 rounded-lg text-xs font-semibold hover:bg-red-50 disabled:opacity-40">
+          לא הגעתי לנבחרות (${sel.size})</button>`}
         <button onClick=${applyAll}
-          class="bg-white text-amber-700 border border-amber-300 py-2 rounded-lg text-xs font-semibold hover:bg-amber-100">
-          סמן הכל (${pending.length})</button>
+          class="col-span-2 bg-white text-amber-700 border border-amber-300 py-2 rounded-lg text-xs font-semibold hover:bg-amber-100">
+          הגעתי לכולן (${pending.length})</button>
       </div>
+      ${onNotArrived&&html`<div class="text-[11px] text-amber-700/80">"לא הגעתי" מוחק את המשמרת מהאפליקציה ומיומן Google.</div>`}
     </div>`}
   </div>`;
 }
@@ -2109,6 +2126,7 @@ function ShiftsPage({shifts,setShifts,jobs}) {
 
     <${UnconfirmedPanel} shifts=${shifts} jobs=${jobs}
       onMarkArrived=${markArrivedRange}
+      onNotArrived=${removeShifts}
       onOpenDay=${ds=>setDayModal(ds)}/>
 
     ${view==='calendar'?html`
@@ -2213,15 +2231,25 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
   const [month,setMonth]=useState(now.getMonth());
   const today=todayS();
   const monthKey=year+'-'+String(month+1).padStart(2,'0');
-  const monthPayslips=(payslips||[]).filter(p=>p.month===monthKey);
+  // Which job the dashboard is about: 'all' or a jobId. Remembered between
+  // visits; a job that has since been deleted falls back to all of them.
+  const [dashJobSaved,setDashJob]=useLS('sw_dash_job','all');
+  const dashJob=(dashJobSaved!=='all'&&findJob(jobs,dashJobSaved))?dashJobSaved:'all';
+  const dashJobObj=dashJob==='all'?null:findJob(jobs,dashJob);
+  const inJob=x=>dashJob==='all'||x.jobId===dashJob;
+  const monthPayslips=(payslips||[]).filter(p=>p.month===monthKey&&(dashJob==='all'||p.jobId===dashJob));
   // Reimbursements are paid through the payslip as a נסיעות line and taxed with
   // everything else — confirmed against a real payslip — so they belong in gross
-  const monthExpenses=(expenses||[]).filter(x=>x.date.slice(0,7)===monthKey);
+  const monthExpensesAll=(expenses||[]).filter(x=>x.date.slice(0,7)===monthKey);
+  const monthExpenses=monthExpensesAll.filter(inJob);
   const expTotal=monthExpenses.reduce((n,x)=>n+(x.amount||0),0);
   const expPending=monthExpenses.filter(x=>!x.reimbursed).reduce((n,x)=>n+(x.amount||0),0);
 
   const d=useMemo(()=>{
-    const ms=shifts.filter(s=>{const[y,m]=s.date.split('-').map(Number);return y===year&&m===month+1;});
+   const msAll=shifts.filter(s=>{const[y,m]=s.date.split('-').map(Number);return y===year&&m===month+1;});
+   // One month's figures for a given set of shifts and expenses — run for the
+   // whole month and, when a job is picked, again for that job alone.
+   const calc=(ms,monthExpenses)=>{
     const past=ms.filter(s=>s.date<=today), fut=ms.filter(s=>s.date>today);
 
     // Monthly jobs: add job.rate once per unique monthly job with any shift this month
@@ -2271,7 +2299,6 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
     },0);
     const pA=pensionEarn(past)+monthlyPensionTotal, pF=pensionEarn(ms)+monthlyPensionTotal;
 
-    const nA=calcAll(gA,settings.creditPoints,pA), nF=calcAll(gF,settings.creditPoints,pF);
     const byJob={};
     ms.forEach(s=>{
       const k=s.jobId; byJob[k]=byJob[k]||{shifts:0,earn:0};
@@ -2280,16 +2307,32 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
     // Add monthly rate to each monthly job's byJob entry
     monthlyJobIds.forEach(jid=>{ const j=findJob(jobs,jid); if(j&&byJob[jid]) byJob[jid].earn+=j.rate; });
     const hrs=ms.reduce((n,s)=>n+(s.hours||0),0);
-    return {ms,past,fut,gA,gF,paid,pend,travelTotal,kmTotal,kmDays,basePay,bonusTotal,addOns,nA,nF,byJob,hrs,monthlyTotal};
-  },[shifts,jobs,year,month,settings.creditPoints,today,expenses]);
+    return {ms,past,fut,gA,gF,pA,pF,paid,pend,travelTotal,kmTotal,kmDays,basePay,bonusTotal,addOns,byJob,hrs,monthlyTotal};
+   };
+   const all=calc(msAll,monthExpensesAll);
+   const allNA=calcAll(all.gA,settings.creditPoints,all.pA), allNF=calcAll(all.gF,settings.creditPoints,all.pF);
+   if(dashJob==='all') return {...all,nA:allNA,nF:allNF};
+   // Tax is charged on the month's whole income, so one job's deductions are its
+   // share of the real ones — taxing it alone would understate them. Pension is
+   // its own: 6% of this job's pensionable wage.
+   const f=calc(msAll.filter(inJob),monthExpenses);
+   const part=(tot,g,pb)=>{
+     if(!g||g<=0||!tot.gross) return calcAll(0);
+     const k=g/tot.gross;
+     const incomeTax=tot.incomeTax*k, ni=tot.ni*k, health=tot.health*k, pension=pb*.06;
+     const total=incomeTax+ni+health+pension;
+     return {gross:g,incomeTax,ni,health,pension,total,net:Math.max(0,g-total)};
+   };
+   return {...f,nA:part(allNA,f.gA,f.pA),nF:part(allNF,f.gF,f.pF)};
+  },[shifts,jobs,year,month,settings.creditPoints,today,expenses,dashJob]);
 
   const allPaid = d.past.length>0 && d.past.every(s=>s.isPaid);
 
   // Today's shifts — quick "I arrived" button on the home screen
-  const todayShifts = shifts.filter(s=>s.date===today);
+  const todayShifts = shifts.filter(s=>s.date===today&&inJob(s));
   const todayArrived = todayShifts.length>0 && todayShifts.every(s=>s.arrived);
   const toggleArrivedToday = () =>
-    setShifts&&setShifts(arr=>arr.map(s=>s.date===today?{...s,arrived:!todayArrived}:s));
+    setShifts&&setShifts(arr=>arr.map(s=>s.date===today&&inJob(s)?{...s,arrived:!todayArrived}:s));
 
   // ── Sharing ──
   // ── Today's own-car kilometres ──
@@ -2318,7 +2361,8 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
     const prevSettled=prevShifts.length>0&&prevShifts.every(s=>s.isPaid);
     return (prevShifts.length>0&&!prevSettled)?prev:cur;
   });
-  const [shareJob,  setShareJob]  =useState('all');   // 'all' | jobId
+  const [shareJob,  setShareJob]  =useState(dashJob);   // 'all' | jobId
+  useEffect(()=>{ setShareJob(dashJob); },[dashJob]);
   const shareMonths=useMemo(()=>{
     const set=new Set(shifts.map(s=>s.date.slice(0,7)));
     const n=new Date(); set.add(n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'));
@@ -2486,9 +2530,20 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
   return html`<div class="space-y-4">
     <${MonthStrip} year=${year} month=${month} onChange=${(y,m)=>{setYear(y);setMonth(m);}}/>
 
+    ${jobs.length>1&&html`
+      <div class="month-strip flex gap-1.5 overflow-x-auto py-0.5" role="group" aria-label="סינון לפי משרה">
+        ${[{id:'all',name:'כל המשרות'},...jobs].map(j=>{
+          const on=dashJob===j.id;
+          return html`<button key=${j.id} onClick=${()=>setDashJob(j.id)} aria-pressed=${on}
+            class=${'flex-shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors '+(on?'bg-blue-500 text-white':'bg-gray-100 text-gray-600 hover:bg-gray-200')}>
+            ${j.id!=='all'&&html`<span class="w-2 h-2 rounded-full flex-shrink-0" style=${{backgroundColor:j.color||'#9CA3AF'}}/>`}
+            ${j.name}</button>`;
+        })}
+      </div>`}
+
     <${DashboardHero}
       net=${d.nA.net} gross=${d.gA} deductions=${d.nA.total}
-      daysWorked=${d.past.length} monthLabel=${MONTHS[month]} allPaid=${allPaid}
+      daysWorked=${d.past.length} monthLabel=${MONTHS[month]+(dashJobObj?' · '+dashJobObj.name:'')} allPaid=${allPaid}
       todayShifts=${todayShifts} todayArrived=${todayArrived}
       onToggleArrived=${toggleArrivedToday}
       basePay=${d.basePay} addOns=${d.addOns}
@@ -2614,6 +2669,7 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
               <span class="text-xs font-semibold text-emerald-600">+${fmt(d.kmTotal)}</span>
             </div>`}
           </div>`}
+        ${dashJobObj&&html`<div class="text-[11px] text-gray-500 bg-slate-50 rounded-lg p-2 mt-2">מס הכנסה, ביטוח לאומי ומס בריאות מוצגים לפי החלק של ${dashJobObj.name} מכלל ההכנסה החודשית.</div>`}
         ${d.nA.pension===0&&html`<div class="text-[11px] text-blue-500 bg-blue-50 rounded-lg p-2 mt-2">טרם חלה חובת ניכוי פנסיה החודש (בדרך כלל מתחיל אחרי 3 חודשי עבודה).</div>`}
       </div>`}
 
