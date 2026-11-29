@@ -384,6 +384,12 @@
     .hero-cur { font-size:.44em; font-weight:600; opacity:.6; margin-inline-end:.12em; vertical-align:.30em; }
     .hero-sub { color:var(--h-sub); font-size:.75rem; }
     .month-strip { scrollbar-width:none; -ms-overflow-style:none; }
+    /* The year/month bar stays put under the header while the page scrolls.
+       --hdr-h is the header's live height, measured in App. The bar carries
+       the page colour edge to edge so content slides under it cleanly. */
+    .strip-pin { position:sticky; top:var(--hdr-h,0px); z-index:30;
+      margin:-0.5rem -1rem 0; padding:0.5rem 1rem; background-color:#f8fafc; }
+    .dark .strip-pin { background-color:#0E1621; }
     .month-strip::-webkit-scrollbar { display:none; }
     .hero-chip {
       display:inline-flex; align-items:center; gap:.3rem;
@@ -514,7 +520,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.4';
+const APP_VERSION = '5.5';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -2105,7 +2111,7 @@ function ShiftsPage({shifts,setShifts,jobs}) {
   const sorted=[...ms].sort((a,b)=>b.date<a.date?-1:b.date>a.date?1:0);
 
   return html`<div class="space-y-4">
-    <${MonthStrip} year=${year} month=${month} onChange=${(y,m)=>{setYear(y);setMonth(m);}}/>
+    <div class="strip-pin"><${MonthStrip} year=${year} month=${month} onChange=${(y,m)=>{setYear(y);setMonth(m);}}/></div>
 
     <div class="space-y-2">
       <div class="grid grid-cols-2 gap-2">
@@ -2541,7 +2547,7 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
   };
 
   return html`<div class="space-y-4">
-    <${MonthStrip} year=${year} month=${month} onChange=${(y,m)=>{setYear(y);setMonth(m);}}/>
+    <div class="strip-pin"><${MonthStrip} year=${year} month=${month} onChange=${(y,m)=>{setYear(y);setMonth(m);}}/></div>
 
     ${dashJobs.length>1&&html`
       <div class="month-strip flex gap-1.5 overflow-x-auto py-0.5" role="group" aria-label="סינון לפי משרה">
@@ -2703,7 +2709,14 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
           <span class="text-gray-300 flex-shrink-0"><${Icon} name="external" size=${13}/></span>
         </button>`
       : html`<div class="bg-white rounded-xl border border-gray-100 px-3 py-2 shadow-sm space-y-1">
-          ${monthPayslips.map(p=>{const pj=p.jobId?findJob(jobs,p.jobId):null;return html`
+          ${monthPayslips.map(p=>{const pj=p.jobId?findJob(jobs,p.jobId):null;
+            if(p.noFile) return html`
+            <button key=${p.id} onClick=${()=>setTab&&setTab('payslips')}
+              class="w-full flex items-center gap-2 text-xs text-emerald-700 text-right">
+              <${Icon} name="check" size=${15}/>
+              <span class="flex-1 min-w-0 truncate">${(pj?pj.name+' ':'')+'שולם · ללא תלוש'}</span>
+            </button>`;
+            return html`
             <a key=${p.id} href=${safeUrl(p.driveLink)||'#'} target="_blank" rel="noopener noreferrer"
               class="flex items-center gap-2 text-xs text-blue-700 hover:underline">
               <${Icon} name="receipt" size=${15}/>
@@ -2957,7 +2970,10 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
       if (Array.isArray(d.jobs))    setJobs(d.jobs.filter(j=>j&&typeof j==='object'));
       if (Array.isArray(d.shifts))  setShifts(d.shifts.filter(s=>s&&typeof s==='object'&&typeof s.date==='string')
         .map(s=>idOk(s.gcalId)?s:{...s,gcalId:undefined}));
-      if (Array.isArray(d.payslips))setPayslips(d.payslips.filter(p=>p&&typeof p==='object'&&safeUrl(p.driveLink)&&idOk(p.driveFileId)));
+      // A payment marked without a payslip has no file, so it carries no link at all
+      if (Array.isArray(d.payslips))setPayslips(d.payslips
+        .filter(p=>p&&typeof p==='object'&&typeof p.month==='string'&&(p.noFile||(safeUrl(p.driveLink)&&idOk(p.driveFileId))))
+        .map(p=>p.noFile?{...p,driveLink:undefined,driveFileId:undefined}:p));
       if (Array.isArray(d.expenses)&&setExpenses)setExpenses(d.expenses
         .filter(x=>x&&typeof x==='object'&&typeof x.date==='string'&&typeof x.amount==='number')
         .map(x=>(x.driveLink&&safeUrl(x.driveLink)&&idOk(x.driveFileId))?x:{...x,driveLink:undefined,driveFileId:undefined}));
@@ -3501,6 +3517,9 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
   const [busy,  setBusy]  = useState(false);
   const [status,setStatus]= useState('');
   const [notes, setNotes] = useState('');
+  // 'upload' files a payslip; 'nofile' records that a job's month was paid when
+  // no payslip came (or it is not at hand) — same effect, nothing uploaded
+  const [mode,  setMode]  = useState('upload');
   // Ids of this month's expenses that did NOT come back in this payslip.
   // Empty is the normal case and means the whole month was reimbursed.
   const [unpaid,setUnpaid] = useState(()=>new Set());
@@ -3579,30 +3598,46 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
       const meta={name:'תלוש_'+month+(jn?'_'+jn:'')+'_'+file.name, mimeType:file.type||'application/octet-stream'};
       const res=await uploadFileToDrive(file,meta);
       const link=safeUrl(res.webViewLink)||('https://drive.google.com/file/d/'+encodeURIComponent(res.id)+'/view');
-      const notPaid=monthExpenses.filter(x=>unpaid.has(x.id)).map(x=>x.id);
-      // Recorded so deleting this payslip can put back exactly what it settled
-      const settledIds=reimbursedNow.map(x=>x.id);
-      const paidShiftIds=(shifts||[])
-        .filter(s=>s.date.slice(0,7)===month&&(!jobId||s.jobId===jobId)).map(s=>s.id);
-      setPayslips(list=>[...list,{id:genId(),month,jobId:jobId||null,name:file.name,
-        driveFileId:res.id,driveLink:link,uploadedAt:new Date().toISOString(),
-        notes:notes.trim(),unpaidExpenseIds:notPaid,
-        settledExpenseIds:settledIds,paidShiftIds}]);
-      // Mark that month's shifts as paid — only for the linked job (or all if none chosen)
-      setShifts&&setShifts(arr=>arr.map(s=>(s.date.slice(0,7)===month&&(!jobId||s.jobId===jobId))?{...s,isPaid:true}:s));
-      // The payslip is also the reimbursement, so the same month's expenses are
-      // settled by it — except any explicitly ticked as still owed
-      const settled=reimbursedNow.length;
-      if(setExpenses&&monthExpenses.length){
-        const ids=new Set(monthExpenses.map(x=>x.id));
-        setExpenses(list=>list.map(x=>ids.has(x.id)?{...x,reimbursed:!unpaid.has(x.id)}:x));
-      }
-      setFile(null); setNotes(''); setUnpaid(new Set());
-      setStatus('הועלה בהצלחה ✓ — משמרות החודש'+(jn?' של "'+jn+'"':'')+' סומנו כשולם'
-        +(settled?' · '+settled+' '+(settled===1?'הוצאה סומנה':'הוצאות סומנו')+' כהוחזרו':'')
-        +(notPaid.length?' · '+notPaid.length+' נשארו ממתינות':''));
+      const r=fileSettlement({name:file.name,driveFileId:res.id,driveLink:link});
+      setFile(null);
+      setStatus('הועלה בהצלחה ✓ — '+r);
     }catch(e){ setStatus('שגיאה: '+e.message); }
     setBusy(false);
+  };
+
+  // Records the month as paid and settles what a payslip settles: the job's
+  // shifts are marked paid and the month's expenses reimbursed, except any
+  // ticked as still owed. What it settled is stored on the record, so deleting
+  // it puts back exactly that. Returns the status line to show.
+  const fileSettlement = extra => {
+    const jn=(findJob(jobs,jobId)||{}).name||'';
+    const notPaid=monthExpenses.filter(x=>unpaid.has(x.id)).map(x=>x.id);
+    const settledIds=reimbursedNow.map(x=>x.id);
+    const paidShiftIds=(shifts||[])
+      .filter(s=>s.date.slice(0,7)===month&&(!jobId||s.jobId===jobId)).map(s=>s.id);
+    setPayslips(list=>[...list,{id:genId(),month,jobId:jobId||null,
+      uploadedAt:new Date().toISOString(),
+      notes:notes.trim(),unpaidExpenseIds:notPaid,
+      settledExpenseIds:settledIds,paidShiftIds,...extra}]);
+    // Mark that month's shifts as paid — only for the linked job (or all if none chosen)
+    setShifts&&setShifts(arr=>arr.map(s=>(s.date.slice(0,7)===month&&(!jobId||s.jobId===jobId))?{...s,isPaid:true}:s));
+    const settled=reimbursedNow.length;
+    if(setExpenses&&monthExpenses.length){
+      const ids=new Set(monthExpenses.map(x=>x.id));
+      setExpenses(list=>list.map(x=>ids.has(x.id)?{...x,reimbursed:!unpaid.has(x.id)}:x));
+    }
+    setNotes(''); setUnpaid(new Set());
+    return 'משמרות החודש'+(jn?' של "'+jn+'"':'')+' סומנו כשולם'
+      +(settled?' · '+settled+' '+(settled===1?'הוצאה סומנה':'הוצאות סומנו')+' כהוחזרו':'')
+      +(notPaid.length?' · '+notPaid.length+' נשארו ממתינות':'');
+  };
+
+  const markPaidNoFile = () => {
+    if(!/^\d{4}-\d{2}$/.test(month)) return alert('יש לבחור חודש');
+    const n=(shifts||[]).filter(s=>s.date.slice(0,7)===month&&(!jobId||s.jobId===jobId)).length;
+    if(n===0&&monthExpenses.length===0
+      &&!confirm('אין משמרות או הוצאות למשרה זו בחודש הזה. לסמן כשולם בכל זאת?')) return;
+    setStatus('סומן כשולם ✓ — '+fileSettlement({noFile:true}));
   };
 
   const del = async (p) => {
@@ -3622,12 +3657,12 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
     const parts=[];
     if(revertExp.length) parts.push(revertExp.length===1?'החזר הוצאה אחד':revertExp.length+' החזרי הוצאות');
     if(revertShf.length) parts.push(revertShf.length===1?'משמרת אחת':revertShf.length+' משמרות');
-    const msg='למחוק תלוש זה?'+(parts.length
+    const msg=(p.noFile?'לבטל את סימון התשלום?':'למחוק תלוש זה?')+(parts.length
       ? '\n\n'+parts.join(' ו')+' שסומנו על ידו יחזרו לממתינים לתשלום.'
       : '');
     if(!confirm(msg)) return;
 
-    await deleteDriveFile(p.driveFileId);
+    if(p.driveFileId) await deleteDriveFile(p.driveFileId);
     setPayslips(list=>list.filter(x=>x.id!==p.id));
     if(revertExp.length&&setExpenses){
       const s=new Set(revertExp);
@@ -3660,23 +3695,24 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
           <div class="text-xs text-blue-100 mt-1 leading-4">כל התלושים שלך במקום אחד,<br/>מגובים אוטומטית ב-Google Drive</div>
         </div>
         <div class="text-center flex-shrink-0 bg-white/15 rounded-2xl px-4 py-2">
-          <div class="text-3xl font-black leading-none">${payslips.length}</div>
+          <div class="text-3xl font-black leading-none">${payslips.filter(p=>!p.noFile).length}</div>
           <div class="text-[10px] text-blue-100 mt-1">תלושים</div>
         </div>
       </div>
     </div>
 
-    ${!token?html`
-      <div class="bg-amber-50 border border-amber-100 rounded-2xl p-5 text-sm text-amber-700 text-center space-y-3">
-        <div class="flex justify-center text-amber-400"><${Icon} name="lock" size=${36}/></div>
-        <div>כדי לצרף ולשמור תלושים צריך להתחבר לחשבון Google.</div>
-        <button onClick=${()=>googleConnect(settings,t=>setToken(t))} class="bg-blue-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-600 transition-colors"><${Icon} name="login" size=${14}/> התחבר לחשבון Google</button>
-      </div>`:html`
-      <!-- Add payslip card -->
-      <div class="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm space-y-3">
-        <h3 class="text-sm font-bold text-gray-700 flex items-center gap-2"><${Icon} name="plus" size=${15}/> הוסף תלוש חדש</h3>
+    <!-- Add payslip card -->
+    <div class="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm space-y-3">
+        <div class="grid grid-cols-2 gap-1 bg-gray-100 rounded-xl p-1" role="tablist">
+          ${[['upload','upload','העלאת תלוש'],['nofile','check','שולם בלי תלוש']].map(([v,ic,l])=>html`
+            <button key=${v} role="tab" aria-selected=${mode===v} onClick=${()=>{setMode(v);setStatus('');}}
+              class=${'py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 '+(mode===v?'bg-white text-blue-600 shadow-sm':'text-gray-500 hover:text-gray-700')}>
+              <${Icon} name=${ic} size=${14}/><span>${l}</span></button>`)}
+        </div>
+        ${mode==='nofile'&&html`<p class="text-[11px] text-gray-500 leading-5">
+          לחודש שבו המשכורת התקבלה אבל אין תלוש להעלות. המשמרות של המשרה יסומנו כשולם וההוצאות כהוחזרו, בדיוק כמו בהעלאת תלוש.</p>`}
         <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">חודש התלוש</label>
+          <label class="block text-xs font-medium text-gray-500 mb-1">${mode==='nofile'?'החודש ששולם':'חודש התלוש'}</label>
           <div class="grid grid-cols-2 gap-2">
             <select value=${month.slice(5,7)} onChange=${e=>setMonth(month.slice(0,4)+'-'+e.target.value)}
               class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
@@ -3689,7 +3725,7 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
           </div>
         </div>
         ${activeJobs.length>0&&html`<div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">משרה (התלוש שייך למשרה זו)</label>
+          <label class="block text-xs font-medium text-gray-500 mb-1">${mode==='nofile'?'המשרה ששילמה':'משרה (התלוש שייך למשרה זו)'}</label>
           <select value=${jobId} onChange=${e=>setJobId(e.target.value)}
             class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
             ${activeJobs.map(j=>html`<option key=${j.id} value=${j.id}>${j.name}</option>`)}
@@ -3705,11 +3741,17 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
           ${unpaid.size>0&&html`<div class="text-[11px] text-gray-400 mt-1">
             שורות ההחזרים נכתבות ונמחקות לבד לפי הסימון · מה שתכתוב בעצמך יישאר</div>`}
         </div>
+        ${mode==='upload'&&(token?html`
         <label class="block border-2 border-dashed border-gray-200 rounded-xl p-5 text-center cursor-pointer hover:border-blue-300 hover:bg-blue-50 transition-colors">
           <div class=${'flex justify-center mb-2 '+(file?'text-emerald-500':'text-gray-300')}><${Icon} name=${file?'check':'upload'} size=${30}/></div>
           <div class="text-sm text-gray-600 truncate px-2">${file?file.name:'לחץ לבחירת תמונה או PDF'}</div>
           <input type="file" accept="image/*,.pdf" onChange=${e=>setFile(e.target.files[0]||null)} class="hidden"/>
-        </label>
+        </label>`:html`
+        <div class="bg-amber-50 border border-amber-100 rounded-xl p-4 text-sm text-amber-700 text-center space-y-3">
+          <div class="flex justify-center text-amber-400"><${Icon} name="lock" size=${30}/></div>
+          <div>כדי לצרף ולשמור תלושים צריך להתחבר לחשבון Google.</div>
+          <button onClick=${()=>googleConnect(settings,t=>setToken(t))} class="bg-blue-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-600 transition-colors"><${Icon} name="login" size=${14}/> התחבר לחשבון Google</button>
+        </div>`)}
         ${already.length>0&&html`
           <div class="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 flex items-start gap-1.5">
             <span class="flex-shrink-0 mt-0.5"><${Icon} name="bell" size=${13}/></span>
@@ -3719,11 +3761,14 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
               אפשר להעלות עוד אחד, או לערוך את הקיים במקום.
             </span>
           </div>`}
-        <button onClick=${upload} disabled=${busy||!file}
-          class="hero-cta w-full disabled:opacity-40">
-          ${busy?'מעלה...':html`<${Icon} name="upload" size=${14}/> העלה תלוש`}</button>
+        ${mode==='upload'
+          ? (token&&html`<button onClick=${upload} disabled=${busy||!file}
+              class="hero-cta w-full disabled:opacity-40">
+              ${busy?'מעלה...':html`<${Icon} name="upload" size=${14}/> העלה תלוש`}</button>`)
+          : html`<button onClick=${markPaidNoFile} class="hero-cta w-full">
+              <${Icon} name="check" size=${14}/> סמן כשולם</button>`}
         ${status&&html`<div class=${'text-xs text-center py-2 px-3 rounded-xl '+(status.includes('שגיאה')?'bg-red-50 text-red-600':'bg-emerald-50 text-emerald-700')}>${status}</div>`}
-      </div>`}
+    </div>
 
     <!-- List -->
     ${grouped.length===0?html`
@@ -3744,16 +3789,18 @@ function PayslipsPage({payslips,setPayslips,shifts,setShifts,jobs,setTab,setting
               <div class="w-1.5 flex-shrink-0" style=${{backgroundColor:c}}/>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-3 p-3 min-w-0">
-                  <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style=${{backgroundColor:c+'22',color:c}}><${Icon} name="file" size=${20}/></div>
+                  <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style=${{backgroundColor:c+'22',color:c}}><${Icon} name=${p.noFile?'check':'file'} size=${20}/></div>
                   <div class="flex-1 min-w-0">
                     <div class="text-sm font-bold text-gray-800 truncate">${pj?pj.name:'תלוש'} · ${g.label}</div>
-                    <div class="text-xs text-gray-400 truncate">הועלה ${new Date(p.uploadedAt).toLocaleDateString('he-IL')}</div>
+                    <div class="text-xs text-gray-400 truncate">${p.noFile?'סומן כשולם ללא תלוש':'הועלה'} ${new Date(p.uploadedAt).toLocaleDateString('he-IL')}</div>
                   </div>
-                  <a href=${safeUrl(p.driveLink)||'#'} target="_blank" rel="noopener noreferrer"
-                    class="flex-shrink-0 bg-blue-50 text-blue-600 rounded-lg px-3 py-1.5 text-xs font-semibold hover:bg-blue-100 transition-colors flex items-center gap-1"><${Icon} name="eye" size=${13}/> צפה</a>
+                  ${p.noFile
+                    ? html`<span class="flex-shrink-0 bg-emerald-50 text-emerald-700 rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1"><${Icon} name="check" size=${13}/> שולם</span>`
+                    : html`<a href=${safeUrl(p.driveLink)||'#'} target="_blank" rel="noopener noreferrer"
+                    class="flex-shrink-0 bg-blue-50 text-blue-600 rounded-lg px-3 py-1.5 text-xs font-semibold hover:bg-blue-100 transition-colors flex items-center gap-1"><${Icon} name="eye" size=${13}/> צפה</a>`}
                   <button onClick=${()=>startEdit(p)} title="ערוך הערות והחזרים"
                     class="flex-shrink-0 p-1.5 rounded-lg hover:bg-blue-50 text-gray-400 hover:text-blue-500"><${Icon} name="pencil" size=${16}/></button>
-                  <button onClick=${()=>del(p)} class="flex-shrink-0 p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${16}/></button>
+                  <button onClick=${()=>del(p)} title=${p.noFile?'בטל סימון תשלום':'מחק תלוש'} class="flex-shrink-0 p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500"><${Icon} name="trash" size=${16}/></button>
                 </div>
                 ${!!(p.notes||(p.unpaidExpenseIds&&p.unpaidExpenseIds.length))&&html`
                   <div class="px-3 pb-3 -mt-1 space-y-1">
@@ -4164,6 +4211,19 @@ function App() {
 
   useReminders(shifts,settings,setShifts);
 
+  // The pinned month bar sits right under the header, whose height changes
+  // with screen width (tab labels wrap) and the offline badge — so measure it.
+  const hdrRef=useRef(null);
+  useEffect(()=>{
+    const el=hdrRef.current; if(!el) return;
+    const set=()=>document.documentElement.style.setProperty('--hdr-h',el.offsetHeight+'px');
+    set();
+    const ro=window.ResizeObserver?new ResizeObserver(set):null;
+    if(ro) ro.observe(el);
+    window.addEventListener('resize',set);
+    return ()=>{ if(ro) ro.disconnect(); window.removeEventListener('resize',set); };
+  },[]);
+
   // Move jobs saved with an old palette colour (or restored from an old backup)
   // onto the nearest of Google Calendar's 24, once, so every job has a calendar colour.
   useEffect(()=>{
@@ -4208,7 +4268,7 @@ function App() {
   const TABS=[{id:'dashboard',label:'דשבורד',icon:'dashboard'},{id:'shifts',label:'משמרות',icon:'calendar'},{id:'expenses',label:'הוצאות',icon:'wallet'},{id:'payslips',label:'תלושים',icon:'receipt'},{id:'jobs',label:'משרות',icon:'briefcase'},{id:'settings',label:'הגדרות',icon:'settings'}];
 
   return html`<div class=${'min-h-screen bg-slate-50 '+(darkMode?'dark':'')}>
-    <header class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+    <header ref=${hdrRef} class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
       <div class="max-w-2xl mx-auto px-4">
         <div class="flex items-center justify-between py-3">
           <div>
