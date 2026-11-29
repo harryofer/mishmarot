@@ -514,7 +514,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.3';
+const APP_VERSION = '5.4';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -2357,13 +2357,18 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
   // 'all' | 'YYYY-MM'. A month is claimed once it is over, so the default is last
   // month for as long as it is still unpaid; once it is settled there is nothing
   // left to ask for and the current month takes over.
+  // A payslip for the month settles it too: uploading one marks the shifts paid,
+  // but a shift added afterwards (or edited back) is not, and one such shift
+  // kept offering a month whose payslip was already in. A payslip with no job
+  // covers every job; one tied to a job covers that job's shifts only.
   const [shareScope,setShareScope]=useState(()=>{
     const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
     const cur=ym(new Date());
     const p=new Date(); p.setDate(1); p.setMonth(p.getMonth()-1);
     const prev=ym(p);
     const prevShifts=shifts.filter(s=>s.date.slice(0,7)===prev);
-    const prevSettled=prevShifts.length>0&&prevShifts.every(s=>s.isPaid);
+    const slipCovers=s=>(payslips||[]).some(ps=>ps.month===prev&&(!ps.jobId||ps.jobId===s.jobId));
+    const prevSettled=prevShifts.length>0&&prevShifts.every(s=>s.isPaid||slipCovers(s));
     return (prevShifts.length>0&&!prevSettled)?prev:cur;
   });
   const [shareJob,  setShareJob]  =useState(dashJob);   // 'all' | jobId
