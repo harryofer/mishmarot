@@ -555,6 +555,7 @@
       --g-teal:#095E5E; --g-amber:#725110; --g-red:#A23232;
       --g-hair:rgba(15,40,70,.10);
       --g-tint-blue:rgba(44,135,219,.14); --g-tint-teal:rgba(14,124,124,.13);
+      --g-tint-red:rgba(200,60,60,.10); --g-tint-amber:rgba(196,146,40,.15); --g-tint-violet:rgba(124,58,237,.11);
       --g-base:#EEF4FB; --g-veil:rgba(238,244,251,.86); --g-veil2:rgba(238,244,251,.5);
       position:relative; isolation:isolate;
     }
@@ -571,6 +572,7 @@
       --g-teal:#5EE3C0; --g-amber:#F0C674; --g-red:#FF9B9B;
       --g-hair:rgba(255,255,255,.09);
       --g-tint-blue:rgba(96,181,255,.16); --g-tint-teal:rgba(95,216,216,.13);
+      --g-tint-red:rgba(255,120,120,.13); --g-tint-amber:rgba(240,198,116,.12); --g-tint-violet:rgba(167,139,250,.16);
       --g-base:#080E17; --g-veil:rgba(8,14,23,.86); --g-veil2:rgba(8,14,23,.5);
     }
     div.lg.bg-slate-50 { background:transparent !important; }
@@ -749,7 +751,7 @@
     .lgp .bg-blue-50 { background:var(--g-tint-blue) !important; border-color:transparent !important; }
     .lgp .bg-emerald-50 { background:var(--g-tint-teal) !important; }
     .lgp button.bg-blue-50, .lgp button.bg-emerald-50 { box-shadow:var(--g-rim); padding-block:.6rem; }
-    .lg .lgp select, .lg .lgp input:not([type=checkbox]):not(.hero-km-in) {
+    .lg .lgp select, .lg .lgp textarea, .lg .lgp input:not([type=checkbox]):not([type=radio]):not(.hero-km-in) {
       background:var(--g-inset) !important; border-color:var(--g-hair) !important;
       border-radius:.9rem !important; color:var(--g-ink) !important;
     }
@@ -784,6 +786,28 @@
     .lgp .bg-gray-50\/40 { background:var(--g-inset) !important; }
     .lgp .cal-cell.bg-blue-50 { border-color:var(--g-accent) !important; box-shadow:var(--g-rim); }
     .lgp .hover\:border-gray-200:hover { border-color:var(--g-hair) !important; }
+
+    /* The remaining tints and signal colours, for the screens beyond the dashboard */
+    .lgp .text-orange-600, .lgp .text-orange-700, .lgp .text-amber-800, .lgp .text-amber-400 { color:var(--g-amber) !important; }
+    .lgp .text-emerald-500 { color:var(--g-teal) !important; }
+    .lgp .text-blue-400 { color:var(--g-accent) !important; }
+    .lgp .bg-red-50, .lgp .bg-red-100 { background:var(--g-tint-red) !important; }
+    .lgp .bg-amber-50, .lgp .bg-amber-100, .lgp .bg-amber-50\/60, .lgp .bg-orange-50 { background:var(--g-tint-amber) !important; }
+    .lgp .bg-emerald-100 { background:var(--g-tint-teal) !important; }
+    .lgp .bg-blue-100 { background:var(--g-tint-blue) !important; }
+    .lgp .bg-violet-50, .lgp .bg-purple-100 { background:var(--g-tint-violet) !important; }
+    .lgp .hover\:bg-gray-100:hover, .lgp .hover\:bg-gray-200:hover { background:var(--g-hair) !important; }
+    .lgp .border-gray-50 { border-color:var(--g-hair) !important; }
+    /* The counter label in a banner was written in a pale blue meant for the
+       old dark banner, and all but vanished on the light one */
+    .hero-band .text-blue-100, .hero-band .text-amber-50 { color:var(--h-sub) !important; }
+    /* Rows with an icon, a name and three controls: give the name more room */
+    .lgp .w-11.h-11 { width:2.25rem; height:2.25rem; }
+    .lgp .gap-3.p-3 { gap:.5rem; }
+    /* A dialog opened from inside a card is position:fixed, and a card with a
+       backdrop blur would become its frame and trap it — so that card drops
+       the blur while the dialog is open. */
+    .lgp .bg-white:has(.fixed) { -webkit-backdrop-filter:none; backdrop-filter:none; }
 
     /* Long lists scroll in place over a smooth backdrop, where a blur changes
        nothing visible but costs on every frame — rows skip it. */
@@ -845,7 +869,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.15';
+const APP_VERSION = '5.16';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -4950,8 +4974,8 @@ function SettingsPage({settings,setSettings,jobs,shifts,setJobs,setShifts,paysli
     <div class="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
       <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
         <span>
-          <span class="block text-sm font-semibold text-gray-700">עיצוב זכוכית (ניסיון)</span>
-          <span class="block text-xs text-gray-400 mt-0.5">מראה חדש בסגנון Liquid Glass של האייפון. בשלב הזה: הדשבורד, הכותרת וסרגל הניווט.</span>
+          <span class="block text-sm font-semibold text-gray-700">עיצוב זכוכית</span>
+          <span class="block text-xs text-gray-400 mt-0.5">מראה בסגנון Liquid Glass של האייפון, בכל המסכים. ביטול הסימון מחזיר את העיצוב הקודם.</span>
         </span>
         <input type="checkbox" checked=${settings.glass!==false} onChange=${e=>setSettings(s=>({...s,glass:e.target.checked}))} class="w-5 h-5 rounded flex-shrink-0"/>
       </label>
@@ -5428,7 +5452,7 @@ function App() {
         </nav>
       </div>
     </header>
-    <main id="main" tabindex="-1" class=${'max-w-2xl mx-auto px-4 py-5'+(glass&&(tab==='dashboard'||tab==='shifts')?' lgp':'')} style=${{outline:'none'}}>
+    <main id="main" tabindex="-1" class=${'max-w-2xl mx-auto px-4 py-5'+(glass?' lgp':'')} style=${{outline:'none'}}>
       ${autoOffer&&html`
         <div class="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2.5 mb-4 text-xs text-blue-700 flex items-center gap-2 flex-wrap" role="note">
           <span class="flex-1 min-w-0 leading-5"><b>חדש:</b> יומן Google יכול להתעדכן לבד אחרי כל שינוי במשמרות. רק הימים ששינית מתעדכנים.</span>
