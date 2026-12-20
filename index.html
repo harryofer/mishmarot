@@ -496,7 +496,7 @@
        text can be enlarged. iOS zooms into any field smaller than 16px when it
        is focused and does not zoom back out, so fields are 16px on touch. */
     @media (pointer:coarse){
-      input:not([type=checkbox]):not([type=radio]), select, textarea { font-size:max(16px,1rem) !important; }
+      input:not([type=checkbox]):not([type=radio]), select, textarea { font-size:16px !important; }
     }
     :focus-visible { outline:2px solid #1D4ED8; outline-offset:2px; }
     .dark :focus-visible { outline-color:#93C5FD; }
@@ -513,27 +513,6 @@
     .text-emerald-600, .text-emerald-700 { color:#0C7272 !important; }
     body:not(.dark) .bg-gray-100.text-gray-500, body:not(.dark) .bg-gray-100 .text-gray-500 { color:#5B6472 !important; }
     .bg-violet-500 { background-color:#7C3AED !important; }
-    /* ── Text size ─────────────────────────────────────────────
-       Everything is sized in rem, so the root size scales the whole app.
-       On iPhone and iPad the root follows the system text size (Settings, or
-       the Text Size control in Control Center) through Apple's body font
-       keyword; its standard size is 17px, and other browsers get the same 17px.
-       The keyword goes on html and the font family stays on body, because
-       setting a family on the same element cuts the link to the system size.
-       The smallest steps are lifted a little further — they were hard to read. */
-    html { font-size:106.25%; }
-    @supports (font:-apple-system-body) and (-webkit-touch-callout:none) {
-      html { font:-apple-system-body; }
-    }
-    .text-\[9px\]  { font-size:.6rem !important; }
-    .text-\[10px\] { font-size:.66rem !important; }
-    .text-\[11px\] { font-size:.72rem !important; }
-    .text-xs { font-size:.78rem !important; line-height:1.15rem; }
-    .text-sm { font-size:.9rem !important; }
-    /* A calendar cell cannot grow, so its label keeps its old size (10px at the
-       standard setting) and only follows the system text size */
-    .cal-chip.cal-chip { font-size:.588rem !important; }
-
     /* ══ Liquid Glass (trial; on unless switched off in Settings → "עיצוב זכוכית") ═══════════
        .lg  = the shell: page backdrop, header, floating tab bar, month bar.
        .lgp = a page whose cards have been moved to glass (dashboard so far).
@@ -646,7 +625,7 @@
     }
     .lg > header nav button[aria-current=page] { color:var(--g-accent) !important; }
     .lg > header nav button svg { width:1.3rem; height:1.3rem; }
-    .lg > header nav button span { font-size:.64rem !important; }
+    .lg > header nav button span { font-size:.62rem !important; }
     .lg-lens {
       position:absolute; top:5px; bottom:5px; pointer-events:none;
       width:calc((100% - 10px) / var(--n));
@@ -788,7 +767,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.12';
+const APP_VERSION = '5.13';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -2460,7 +2439,7 @@ function CalendarView({year,month,shifts,jobs,onDayClick,onShiftClick,onRangeSel
           </div>
           ${ds2.slice(0,2).map(s=>{ const j=findJob(jobs,s.jobId); return html`
             <div key=${s.id} data-shift="1" onClick=${e=>{e.stopPropagation();if(tRef.current.dragged)return;onShiftClick(s);}}
-              class="cal-chip text-[10px] px-1 py-0.5 rounded break-words leading-tight mb-0.5 hover:opacity-80"
+              class="text-[10px] px-1 py-0.5 rounded break-words leading-tight mb-0.5 hover:opacity-80"
               style=${{backgroundColor:(j&&j.color)||'#9CA3AF',color:onColor((j&&j.color)||'#9CA3AF')}}>${(j&&j.name)||'?'}</div>`;})}
           ${ds2.length>2&&html`<div class="text-[10px] text-gray-400">+${ds2.length-2}</div>`}
         </div>`;
