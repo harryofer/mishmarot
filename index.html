@@ -754,6 +754,51 @@
       border-radius:.9rem !important; color:var(--g-ink) !important;
     }
     .lgp .hover\:bg-gray-50:hover { background:var(--g-fill) !important; }
+    /* This amber is written with an opacity suffix, so no theme rule ever
+       reached it and it stayed a dim brown on dark */
+    .text-amber-700\/80 { color:#8A6520 !important; }
+    .dark .text-amber-700\/80 { color:#F0C674 !important; }
+    .lgp .text-amber-700\/80 { color:var(--g-amber) !important; }
+
+    /* Solid colour becomes tinted glass: a sheen across the top, a bright rim,
+       a soft drop. In dark the colour itself is let through — it lands on a
+       dark ground, so white labels gain contrast. In light it stays solid,
+       because thinning it over a pale ground would wash the white label out. */
+    .lg .bg-blue-500, .lg .bg-emerald-500, .lg .bg-red-500, .lg .bg-violet-500 {
+      background-image:linear-gradient(to bottom, rgba(255,255,255,.20), rgba(255,255,255,0) 42%, rgba(0,0,0,.08)) !important;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.14), 0 8px 16px -10px rgba(10,40,80,.6) !important;
+    }
+    .lg.dark .bg-blue-500    { background-color:rgba(46,134,222,.62) !important; }
+    .lg.dark .bg-emerald-500 { background-color:rgba(18,150,148,.55) !important; }
+    .lg.dark .bg-red-500     { background-color:rgba(214,80,80,.58) !important; }
+    .lg.dark .bg-violet-500  { background-color:rgba(139,92,246,.58) !important; }
+
+    /* Calendar: day cells are small glass wells, shifts are tinted-glass chips */
+    .lg .cal-chip {
+      background-image:linear-gradient(to bottom, rgba(255,255,255,.16), rgba(255,255,255,0) 40%);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 .5px rgba(255,255,255,.20),
+                 0 4px 9px -5px var(--c, rgba(0,0,0,.5));
+      border-radius:.5rem !important; padding:.2rem .25rem;
+    }
+    .lgp .cal-cell { border-radius:.8rem !important; }
+    .lgp .bg-gray-50\/40 { background:var(--g-inset) !important; }
+    .lgp .cal-cell.bg-blue-50 { border-color:var(--g-accent) !important; box-shadow:var(--g-rim); }
+    .lgp .hover\:border-gray-200:hover { border-color:var(--g-hair) !important; }
+
+    /* Long lists scroll in place over a smooth backdrop, where a blur changes
+       nothing visible but costs on every frame — rows skip it. */
+    .lgp .bg-white.fade:not(.shadow-2xl) { -webkit-backdrop-filter:none; backdrop-filter:none; }
+
+    /* Dialogs: thick glass, so a form stays readable over the page behind */
+    .lgp .shadow-2xl.bg-white.rounded-2xl {
+      background:var(--g-strong) !important; border-radius:1.75rem !important;
+      -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+    }
+    .lgp .shadow-2xl.bg-white.rounded-2xl > .sticky.bg-white {
+      background:var(--g-strong) !important; box-shadow:none !important;
+      border-color:var(--g-hair) !important; border-radius:1.75rem 1.75rem 0 0 !important;
+    }
+
     /* Tighter along the height of the screen: less air between and inside the
        blocks, so more of the month fits without scrolling. */
     .lg > header .py-3 { padding-block:.5rem; }
@@ -800,7 +845,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.14';
+const APP_VERSION = '5.15';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -854,6 +899,8 @@ let _idSeq = 0;
 const genId   = () => Date.now().toString(36) + ((_idSeq++)%1296).toString(36).padStart(2,'0') + Math.random().toString(36).slice(2,5);
 const todayS  = () => new Date().toISOString().slice(0,10);
 let _privacy = false;
+// Set by App on every render, for helpers that are not components
+let _glass = false, _dark = false;
 const fmt     = n  => _privacy ? '₪•••' : '₪' + Math.round(n).toLocaleString('he-IL');
 const mDays     = (y,m) => new Date(y,m+1,0).getDate();
 function hoursBetween(st,et){
@@ -1637,6 +1684,18 @@ function useLS(key, def) {
 function findJob(jobs, id) { return jobs.find(j=>j.id===id)||null; }
 // Job colours are user-chosen and now include pastels, so a label must take
 // whichever of ink/white actually contrasts against the chosen colour.
+// A calendar chip in the job's colour. In the glass design the colour is let
+// through at 74%, so the label colour is chosen against what is actually seen:
+// the job colour mixed with the glass behind it.
+function chipStyle(hex) {
+  const h=(hex||'').replace('#','');
+  const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
+  if(!_glass||h.length!==6||c.some(isNaN)) return {backgroundColor:hex,color:onColor(hex)};
+  const a=.74, under=_dark?[18,28,41]:[244,248,253];
+  const seen='#'+c.map((v,i)=>Math.round(v*a+under[i]*(1-a)).toString(16).padStart(2,'0')).join('');
+  return {backgroundColor:'rgba('+c.join(',')+','+a+')',color:onColor(seen),'--c':hex};
+}
+
 function onColor(hex) {
   const h=(hex||'').replace('#','');
   if(h.length!==6) return '#ffffff';
@@ -2433,7 +2492,7 @@ function CalendarView({year,month,shifts,jobs,onDayClick,onShiftClick,onRangeSel
         const inDrag=selSet.size?selSet.has(ds):!!(selected&&selected.has(ds));
         // A past shift you never confirmed arriving at
         const unconfirmed = ds<=today && ds2.length>0 && ds2.some(s=>!s.arrived);
-        const cls='min-h-[4rem] rounded-lg p-1 cursor-pointer border transition-colors select-none '+
+        const cls='cal-cell min-h-[4rem] rounded-lg p-1 cursor-pointer border transition-colors select-none '+
           (inDrag?'cal-drag ':isT?'border-blue-400 bg-blue-50 ':
            unconfirmed?'border-amber-300 bg-amber-50/60 ':
            'border-transparent hover:border-gray-200 hover:bg-gray-50 ')+
@@ -2473,7 +2532,7 @@ function CalendarView({year,month,shifts,jobs,onDayClick,onShiftClick,onRangeSel
           ${ds2.slice(0,2).map(s=>{ const j=findJob(jobs,s.jobId); return html`
             <div key=${s.id} data-shift="1" onClick=${e=>{e.stopPropagation();if(tRef.current.dragged)return;onShiftClick(s);}}
               class="cal-chip text-[10px] px-1 py-0.5 rounded break-words leading-tight mb-0.5 hover:opacity-80"
-              style=${{backgroundColor:(j&&j.color)||'#9CA3AF',color:onColor((j&&j.color)||'#9CA3AF')}}>${(j&&j.name)||'?'}</div>`;})}
+              style=${chipStyle((j&&j.color)||'#9CA3AF')}>${(j&&j.name)||'?'}</div>`;})}
           ${ds2.length>2&&html`<div class="text-[10px] text-gray-400">+${ds2.length-2}</div>`}
         </div>`;
       })}
@@ -5253,6 +5312,7 @@ function App() {
   // Liquid Glass trial: the shell changes everywhere, page contents only where
   // the page has been moved over (see .lg / .lgp in the stylesheet).
   const glass=!(settings&&settings.glass===false);   // on unless switched off in Settings
+  _glass=glass; _dark=darkMode;
 
   const privacy=!!(settings&&settings.privacy);
   _privacy=privacy;
@@ -5368,7 +5428,7 @@ function App() {
         </nav>
       </div>
     </header>
-    <main id="main" tabindex="-1" class=${'max-w-2xl mx-auto px-4 py-5'+(glass&&tab==='dashboard'?' lgp':'')} style=${{outline:'none'}}>
+    <main id="main" tabindex="-1" class=${'max-w-2xl mx-auto px-4 py-5'+(glass&&(tab==='dashboard'||tab==='shifts')?' lgp':'')} style=${{outline:'none'}}>
       ${autoOffer&&html`
         <div class="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2.5 mb-4 text-xs text-blue-700 flex items-center gap-2 flex-wrap" role="note">
           <span class="flex-1 min-w-0 leading-5"><b>חדש:</b> יומן Google יכול להתעדכן לבד אחרי כל שינוי במשמרות. רק הימים ששינית מתעדכנים.</span>
