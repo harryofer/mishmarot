@@ -513,6 +513,212 @@
     .text-emerald-600, .text-emerald-700 { color:#0C7272 !important; }
     body:not(.dark) .bg-gray-100.text-gray-500, body:not(.dark) .bg-gray-100 .text-gray-500 { color:#5B6472 !important; }
     .bg-violet-500 { background-color:#7C3AED !important; }
+    /* ══ Liquid Glass (trial, behind Settings → "עיצוב זכוכית") ═══════════
+       .lg  = the shell: page backdrop, header, floating tab bar, month bar.
+       .lgp = a page whose cards have been moved to glass (dashboard so far).
+       Glass here is a translucent fill + backdrop blur + a bright rim; the
+       text colours below were checked at 4.5:1 against the fill laid over
+       the strongest backdrop colour, in both themes. */
+    .lg {
+      --g-fill:rgba(255,255,255,.55);
+      --g-strong:rgba(255,255,255,.90);
+      --g-thin:rgba(255,255,255,.34);
+      --g-inset:rgba(255,255,255,.42);
+      --g-lens:rgba(255,255,255,.70);
+      --g-edge:rgba(255,255,255,.70);
+      --g-rim:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.30);
+      --g-drop:0 14px 34px -18px rgba(24,70,120,.38), 0 2px 6px -3px rgba(24,70,120,.10);
+      --g-blur:blur(22px) saturate(180%);
+      --g-ink:#0F1E2D; --g-ink2:#465566; --g-accent:#16599A;
+      --g-teal:#095E5E; --g-amber:#725110; --g-red:#A23232;
+      --g-hair:rgba(15,40,70,.10);
+      --g-tint-blue:rgba(44,135,219,.14); --g-tint-teal:rgba(14,124,124,.13);
+      --g-veil:rgba(238,244,251,.84); --g-veil2:rgba(238,244,251,.5);
+      position:relative; isolation:isolate;
+    }
+    .lg.dark {
+      --g-fill:rgba(20,30,44,.55);
+      --g-strong:rgba(22,32,46,.94);
+      --g-thin:rgba(20,30,44,.35);
+      --g-inset:rgba(255,255,255,.05);
+      --g-lens:rgba(255,255,255,.14);
+      --g-edge:rgba(255,255,255,.12);
+      --g-rim:inset 0 1px 0 rgba(255,255,255,.20), inset 0 -1px 0 rgba(255,255,255,.04);
+      --g-drop:0 16px 36px -18px rgba(0,0,0,.85);
+      --g-ink:#E6EEF7; --g-ink2:#A7B8CA; --g-accent:#8CC8FF;
+      --g-teal:#5EE3C0; --g-amber:#F0C674; --g-red:#FF9B9B;
+      --g-hair:rgba(255,255,255,.09);
+      --g-tint-blue:rgba(96,181,255,.16); --g-tint-teal:rgba(95,216,216,.13);
+      --g-veil:rgba(8,14,23,.84); --g-veil2:rgba(8,14,23,.5);
+    }
+    div.lg.bg-slate-50 { background:transparent !important; }
+    /* The backdrop stays put while the page scrolls, so the glass above it
+       keeps changing — that movement is most of what reads as "liquid". */
+    .lg::before {
+      content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
+      background:
+        radial-gradient(62% 40% at 90% 2%,  #AFD7FF 0%, transparent 70%),
+        radial-gradient(56% 36% at 4% 30%,  #BDF0E6 0%, transparent 72%),
+        radial-gradient(70% 44% at 92% 66%, #D8D2FF 0%, transparent 70%),
+        radial-gradient(60% 38% at 8% 100%, #AFD7FF 0%, transparent 70%),
+        #EEF4FB;
+    }
+    .lg.dark::before {
+      background:
+        radial-gradient(62% 40% at 90% 2%,  #143A63 0%, transparent 70%),
+        radial-gradient(56% 36% at 4% 30%,  #0E4347 0%, transparent 72%),
+        radial-gradient(70% 44% at 92% 66%, #2B2466 0%, transparent 70%),
+        radial-gradient(60% 38% at 8% 100%, #143A63 0%, transparent 70%),
+        #080E17;
+    }
+
+    /* Header: no bar. Content blurs out as it slides under the title, in two
+       steps so the blur has no hard lower edge. The blur sits on pseudo-elements
+       because backdrop-filter on the header itself would trap the fixed tab bar
+       inside it — and it is stepped rather than masked because a mask on the
+       same element switches the blur off in Chromium. */
+    .lg > header { background:transparent !important; border-color:transparent !important; box-shadow:none !important; }
+    .lg > header::before, .lg > header::after {
+      content:''; position:absolute; left:0; right:0; z-index:-1; pointer-events:none;
+    }
+    .lg > header::before {
+      top:0; bottom:12px; background:linear-gradient(to bottom, var(--g-veil) 55%, var(--g-veil2));
+      -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%);
+    }
+    .lg > header::after {
+      bottom:0; height:12px; background:linear-gradient(to bottom, var(--g-veil2), transparent);
+      -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);
+    }
+    .lg .app-title { font-size:1.3rem; font-weight:800; letter-spacing:-.015em; color:var(--g-ink) !important; }
+    .lg > header .text-gray-400 { color:var(--g-ink2) !important; }
+    .lg .hdr-btn {
+      width:2.5rem; height:2.5rem; padding:0; display:grid; place-items:center;
+      border-radius:999px !important; color:var(--g-ink2) !important;
+      background:var(--g-fill) !important; border:1px solid var(--g-edge);
+      -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur);
+      box-shadow:var(--g-rim), var(--g-drop);
+    }
+    .lg .hdr-btn.bg-blue-50 { background:var(--g-tint-blue) !important; color:var(--g-accent) !important; }
+    .lg > header img { border-radius:.8rem; }
+
+    /* Tab bar: a floating capsule at the thumb, with a lens that glides to the
+       chosen tab. */
+    .lg > header nav {
+      position:fixed; z-index:1; left:12px; right:12px;
+      bottom:max(10px, calc(env(safe-area-inset-bottom, 0px) - 10px));
+      max-width:32rem; margin:0 auto !important; padding:5px;
+      border-radius:999px; background:var(--g-fill); border:1px solid var(--g-edge);
+      -webkit-backdrop-filter:blur(26px) saturate(190%); backdrop-filter:blur(26px) saturate(190%);
+      box-shadow:var(--g-rim), 0 18px 40px -16px rgba(16,50,90,.45), 0 3px 10px -4px rgba(16,50,90,.18);
+    }
+    .lg.dark > header nav { box-shadow:var(--g-rim), 0 18px 40px -14px rgba(0,0,0,.9); }
+    .lg > header nav button {
+      position:relative; z-index:1; border:0 !important; border-radius:999px;
+      min-height:3.1rem; padding-block:.4rem; color:var(--g-ink2) !important;
+      flex-direction:column !important; gap:.2rem !important;
+    }
+    .lg > header nav button[aria-current=page] { color:var(--g-accent) !important; }
+    .lg > header nav button svg { width:1.3rem; height:1.3rem; }
+    .lg > header nav button span { font-size:.62rem !important; }
+    .lg-lens {
+      position:absolute; top:5px; bottom:5px; pointer-events:none;
+      width:calc((100% - 10px) / var(--n));
+      inset-inline-start:calc(5px + var(--i) * (100% - 10px) / var(--n));
+      border-radius:999px; background:var(--g-lens);
+      box-shadow:var(--g-rim), 0 6px 16px -8px rgba(16,50,90,.45);
+      transition:inset-inline-start .5s cubic-bezier(.34,1.4,.5,1);
+    }
+    .lg main { padding-top:.6rem; padding-bottom:calc(7rem + env(safe-area-inset-bottom, 0px)); }
+
+    /* Year + months: one glass capsule pinned under the title */
+    .lg .strip-pin { background:transparent !important; margin:0; padding:.25rem 0; }
+    .lg .strip-pin > div {
+      padding:5px; border-radius:999px; background:var(--g-fill); border:1px solid var(--g-edge);
+      -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur);
+      box-shadow:var(--g-rim), var(--g-drop);
+    }
+    .lg .strip-pin .month-strip { border-radius:999px; padding-block:0; }
+    .lg .strip-pin button { padding-block:.45rem; }
+    .lg .strip-pin .bg-gray-100 { background:transparent !important; color:var(--g-ink2) !important; }
+    .lg .strip-pin [aria-haspopup] { background:var(--g-inset) !important; color:var(--g-ink) !important; }
+    .lg .strip-pin [aria-haspopup] .text-gray-400 { color:var(--g-ink2) !important; }
+    .lg .strip-pin .bg-blue-50 { background:var(--g-tint-blue) !important; border-color:transparent !important; color:var(--g-accent) !important; }
+    .lg .strip-pin .bg-blue-500, .lg .lg-chips .bg-blue-500 {
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.38), 0 6px 14px -8px rgba(36,114,192,.9);
+    }
+    .lg .strip-pin [role=listbox] {
+      background:var(--g-strong) !important; border-color:var(--g-edge) !important;
+      border-radius:1.1rem !important; overflow:hidden; padding:.3rem;
+    }
+    .lg .strip-pin [role=listbox] button { border-radius:.8rem; color:var(--g-ink) !important; }
+    .lg .strip-pin [role=listbox] .bg-blue-500 { color:#fff !important; }
+
+    /* Job filter chips on the dashboard */
+    .lg .lg-chips { padding-block:.25rem; }
+    .lg .lg-chips button { padding-block:.45rem; }
+    .lg .lg-chips .bg-gray-100 {
+      background:var(--g-fill) !important; color:var(--g-ink2) !important; border:1px solid var(--g-edge);
+      -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur); box-shadow:var(--g-rim);
+    }
+
+    /* The money slab */
+    .lg .hero {
+      --h-bg:linear-gradient(160deg, rgba(255,255,255,.68), rgba(255,255,255,.42));
+      --h-border:1px solid var(--g-edge);
+      --h-shadow:var(--g-rim), 0 22px 44px -22px rgba(24,70,120,.45);
+      --h-glow:rgba(44,135,219,.16);
+      --h-amount:#16599A; --h-label:#465566; --h-sub:#465566;
+      --h-chip-bg:rgba(255,255,255,.50); --h-chip-br:rgba(255,255,255,.75); --h-chip-tx:#16599A;
+      --h-grain:0;
+      border-radius:1.75rem; padding:1.6rem 1.35rem 1.35rem;
+      -webkit-backdrop-filter:blur(26px) saturate(190%); backdrop-filter:blur(26px) saturate(190%);
+    }
+    .lg.dark .hero {
+      --h-bg:linear-gradient(160deg, rgba(26,38,54,.62), rgba(14,22,34,.50));
+      --h-shadow:var(--g-rim), 0 22px 44px -20px rgba(0,0,0,.9);
+      --h-glow:rgba(96,181,255,.30);
+      --h-amount:#8CC8FF; --h-label:#A7B8CA; --h-sub:#A7B8CA;
+      --h-chip-bg:rgba(255,255,255,.07); --h-chip-br:rgba(255,255,255,.14); --h-chip-tx:#E3EDF7;
+    }
+    .lg .hero-chip.paid { color:var(--g-teal); }
+    .lg .hero-forecast { border-radius:1rem; padding:.6rem .8rem; }
+    .lg .hero-km { border-radius:1.1rem; padding:.4rem .55rem; }
+    .lg .hero-km-in, .lg .hero-km-seg { border-radius:999px; }
+    .lg .hero-cta {
+      border-radius:999px; padding:.95rem 1rem;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.12), 0 12px 24px -12px rgba(36,114,192,.9);
+    }
+    .lg .hero-cta.done { box-shadow:var(--g-rim); }
+
+    /* Cards and controls on a glass page */
+    .lgp .text-gray-400, .lgp .text-gray-500, .lgp .text-gray-600 { color:var(--g-ink2) !important; }
+    .lgp .text-gray-300 { color:var(--g-ink2) !important; opacity:.75; }
+    .lgp .text-gray-700, .lgp .text-gray-800 { color:var(--g-ink) !important; }
+    .lgp .text-blue-500, .lgp .text-blue-600, .lgp .text-blue-700 { color:var(--g-accent) !important; }
+    .lgp .text-emerald-600, .lgp .text-emerald-700 { color:var(--g-teal) !important; }
+    .lgp .text-amber-500, .lgp .text-amber-600, .lgp .text-amber-700 { color:var(--g-amber) !important; }
+    .lgp .text-red-500, .lgp .text-red-600 { color:var(--g-red) !important; }
+    .lgp .border-gray-100, .lgp .border-gray-200 { border-color:var(--g-hair) !important; }
+    .lgp .bg-white {
+      background:var(--g-fill) !important; border-color:var(--g-edge) !important;
+      -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur);
+      box-shadow:var(--g-rim), var(--g-drop) !important;
+    }
+    .lgp .rounded-xl { border-radius:1.5rem !important; }
+    .lgp .rounded-lg { border-radius:.9rem !important; }
+    .lgp button.rounded-lg, .lgp button.rounded-xl { border-radius:999px !important; }
+    .lgp .bg-white.p-4 { padding:1.15rem; }
+    .lgp .bg-white.px-3.py-2 { padding:.75rem 1.1rem; }
+    .lgp .bg-slate-50, .lgp .bg-gray-50 { background:var(--g-inset) !important; }
+    .lgp .bg-gray-100 { background:var(--g-hair) !important; }
+    .lgp .bg-blue-50 { background:var(--g-tint-blue) !important; border-color:transparent !important; }
+    .lgp .bg-emerald-50 { background:var(--g-tint-teal) !important; }
+    .lgp button.bg-blue-50, .lgp button.bg-emerald-50 { box-shadow:var(--g-rim); padding-block:.8rem; }
+    .lg .lgp select, .lg .lgp input:not([type=checkbox]):not(.hero-km-in) {
+      background:var(--g-inset) !important; border-color:var(--g-hair) !important;
+      border-radius:.9rem !important; color:var(--g-ink) !important;
+    }
+    .lgp .hover\:bg-gray-50:hover { background:var(--g-fill) !important; }
   </style>
 </head>
 <body class="bg-slate-50 min-h-screen">
@@ -548,7 +754,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.9';
+const APP_VERSION = '5.10';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -3234,7 +3440,7 @@ function DashboardPage({shifts,setShifts,jobs,settings,payslips,expenses,setTab}
     <div class="strip-pin"><${MonthStrip} year=${year} month=${month} onChange=${(y,m)=>{setYear(y);setMonth(m);}}/></div>
 
     ${dashJobs.length>1&&html`
-      <div class="month-strip flex gap-1.5 overflow-x-auto py-0.5" role="group" aria-label="סינון לפי משרה">
+      <div class="month-strip lg-chips flex gap-1.5 overflow-x-auto py-0.5" role="group" aria-label="סינון לפי משרה">
         ${[{id:'all',name:'כל המשרות'},...dashJobs].map(j=>{
           const on=dashJob===j.id;
           return html`<button key=${j.id} onClick=${()=>setDashJob(j.id)} aria-pressed=${on}
@@ -3656,7 +3862,7 @@ function GoogleDriveSection({settings,setSettings,jobs,shifts,payslips,expenses,
         .map(x=>(x.driveLink&&safeUrl(x.driveLink)&&idOk(x.driveFileId))?x:{...x,driveLink:undefined,driveFileId:undefined}));
       if (d.settings&&typeof d.settings==='object'){
         // Whether the calendar updates by itself is this device's choice, not the backup's
-        const {darkMode,gClientId,gConnected,gcalAuto,...rest}=d.settings;
+        const {darkMode,glass,gClientId,gConnected,gcalAuto,...rest}=d.settings;
         setSettings(s=>({...s,...rest}));
       }
       setStatus('שוחזר בהצלחה ✓'+(usesCal?' · השחזור לא שינה את היומן. כדי ליישר אותו: "סנכרן טווח ליומן" בכרטיס היומן.':''));
@@ -4636,6 +4842,15 @@ function SettingsPage({settings,setSettings,jobs,shifts,setJobs,setShifts,paysli
 
   return html`<div class="space-y-4">
     <h2 class="text-base font-bold text-gray-800">הגדרות</h2>
+    <div class="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+      <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
+        <span>
+          <span class="block text-sm font-semibold text-gray-700">עיצוב זכוכית (ניסיון)</span>
+          <span class="block text-xs text-gray-400 mt-0.5">מראה חדש בסגנון Liquid Glass של האייפון. בשלב הזה: הדשבורד, הכותרת וסרגל הניווט.</span>
+        </span>
+        <input type="checkbox" checked=${!!settings.glass} onChange=${e=>setSettings(s=>({...s,glass:e.target.checked}))} class="w-5 h-5 rounded flex-shrink-0"/>
+      </label>
+    </div>
     <div class="bg-white rounded-xl border border-gray-100 p-4 shadow-sm space-y-3">
       <h3 class="text-sm font-semibold text-gray-700">הגדרות מס</h3>
       <div class="flex items-center justify-between">
@@ -4989,6 +5204,9 @@ function App() {
 
   const darkMode=!!(settings&&settings.darkMode);
   const toggleDark=()=>setSettings(s=>({...s,darkMode:!s.darkMode}));
+  // Liquid Glass trial: the shell changes everywhere, page contents only where
+  // the page has been moved over (see .lg / .lgp in the stylesheet).
+  const glass=!!(settings&&settings.glass);
 
   const privacy=!!(settings&&settings.privacy);
   _privacy=privacy;
@@ -5061,18 +5279,18 @@ function App() {
   useEffect(()=>{
     document.body.className=darkMode?'bg-slate-50 dark min-h-screen':'bg-slate-50 min-h-screen';
     // Paint the page behind the app too, so iOS overscroll shows theme color instead of white
-    document.documentElement.style.backgroundColor=darkMode?'#0E1621':'#F2F6FB';
-  },[darkMode]);
+    document.documentElement.style.backgroundColor=glass?(darkMode?'#080E17':'#EEF4FB'):(darkMode?'#0E1621':'#F2F6FB');
+  },[darkMode,glass]);
 
   const TABS=[{id:'dashboard',label:'דשבורד',icon:'dashboard'},{id:'shifts',label:'משמרות',icon:'calendar'},{id:'expenses',label:'הוצאות',icon:'wallet'},{id:'payslips',label:'תלושים',icon:'receipt'},{id:'jobs',label:'משרות',icon:'briefcase'},{id:'settings',label:'הגדרות',icon:'settings'}];
 
-  return html`<div class=${'min-h-screen bg-slate-50 '+(darkMode?'dark':'')}>
+  return html`<div class=${'min-h-screen bg-slate-50 '+(darkMode?'dark':'')+(glass?' lg':'')}>
     <a href="#main" class="skip-link">דלג לתוכן</a>
     <header ref=${hdrRef} class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
       <div class="max-w-2xl mx-auto px-4">
         <div class="flex items-center justify-between py-3">
           <div>
-            <div class="font-bold text-gray-800 flex items-center gap-1.5 flex-wrap">
+            <div class="app-title font-bold text-gray-800 flex items-center gap-1.5 flex-wrap">
               מעקב משמרות
               ${!online&&html`<span class="text-[10px] font-medium bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full">לא מקוון</span>`}
               <${GcalPill} settings=${settings} onSettings=${()=>setTab('settings')}/>
@@ -5081,17 +5299,18 @@ function App() {
           </div>
           <div class="flex items-center gap-3">
             <button onClick=${togglePrivacy}
-              class=${'rounded-lg p-2 transition-colors text-gray-500 '+(privacy?'bg-blue-50 text-blue-600':'hover:bg-gray-100')}
+              class=${'hdr-btn rounded-lg p-2 transition-colors text-gray-500 '+(privacy?'bg-blue-50 text-blue-600':'hover:bg-gray-100')}
               title=${privacy?'הצג סכומים':'הסתר סכומים (מצב פרטיות)'} aria-label=${privacy?'הצג סכומים':'הסתר סכומים'} aria-pressed=${privacy}>
               <${Icon} name=${privacy?'eyeOff':'eye'} size=${18}/></button>
             <button onClick=${toggleDark}
-              class=${'rounded-lg p-2 transition-colors text-gray-500 '+(darkMode?'bg-blue-50 text-blue-600':'hover:bg-gray-100')}
+              class=${'hdr-btn rounded-lg p-2 transition-colors text-gray-500 '+(darkMode?'bg-blue-50 text-blue-600':'hover:bg-gray-100')}
               title=${darkMode?'עבור למצב בהיר':'עבור למצב כהה'} aria-label=${darkMode?'עבור למצב בהיר':'עבור למצב כהה'}>
               <${Icon} name=${darkMode?'sun':'moon'} size=${18}/></button>
             <img src="./icon.jpg" alt="לוגו מעקב משמרות" class="w-9 h-9 rounded-lg object-cover shadow-sm"/>
           </div>
         </div>
         <nav class="flex -mb-px" aria-label="ניווט ראשי">
+          ${glass&&html`<span class="lg-lens" aria-hidden="true" style=${{'--i':Math.max(0,TABS.findIndex(t=>t.id===tab)),'--n':TABS.length}}></span>`}
           ${TABS.map(t=>html`
             <button key=${t.id} onClick=${()=>setTab(t.id)} aria-current=${tab===t.id?'page':null}
               class=${'flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5 py-2 border-b-2 transition-colors sm:flex-row sm:gap-1.5 sm:py-2.5 '+(tab===t.id?'border-blue-500 text-blue-600':'border-transparent text-gray-500 hover:text-gray-700')}>
@@ -5101,7 +5320,7 @@ function App() {
         </nav>
       </div>
     </header>
-    <main id="main" tabindex="-1" class="max-w-2xl mx-auto px-4 py-5" style=${{outline:'none'}}>
+    <main id="main" tabindex="-1" class=${'max-w-2xl mx-auto px-4 py-5'+(glass&&tab==='dashboard'?' lgp':'')} style=${{outline:'none'}}>
       ${autoOffer&&html`
         <div class="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2.5 mb-4 text-xs text-blue-700 flex items-center gap-2 flex-wrap" role="note">
           <span class="flex-1 min-w-0 leading-5"><b>חדש:</b> יומן Google יכול להתעדכן לבד אחרי כל שינוי במשמרות. רק הימים ששינית מתעדכנים.</span>
