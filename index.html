@@ -546,54 +546,54 @@
       --g-chrome:rgba(255,255,255,.62);      /* floating bars and round buttons */
       --g-strong:rgba(255,255,255,.92);      /* dialogs and menus */
       --g-thin:rgba(255,255,255,.4);
-      --g-inset:rgba(120,120,128,.08);
-      --g-lens:rgba(120,120,128,.16);
+      --g-inset:rgba(100,120,143,.10);
+      --g-lens:rgba(100,120,143,.18);
       --g-edge:rgba(255,255,255,.6);
       --g-rim:inset 0 1px 0 rgba(255,255,255,.7);
-      --g-drop:0 1px 2px rgba(0,0,0,.04), 0 10px 24px -18px rgba(0,0,0,.22);
+      --g-drop:0 1px 2px rgba(24,70,120,.05), 0 10px 24px -18px rgba(24,70,120,.30);
       --g-blur:blur(22px) saturate(180%);
-      --g-ink:#111113; --g-ink2:#5C5C63; --g-accent:#005FC7; --g-solid:#0A6BDD;
+      --g-ink:#0F1E2D; --g-ink2:#465566; --g-accent:#005FC7; --g-solid:#0A6BDD;
       /* "teal" is the positive colour; it is a plain green now */
       --g-teal:#19702F; --g-amber:#8A5200; --g-red:#B02A25;
-      --g-hair:rgba(60,60,67,.12);
+      --g-hair:rgba(15,40,70,.11);
       --g-tint-blue:rgba(0,122,255,.10); --g-tint-teal:rgba(52,199,89,.14);
       --g-tint-red:rgba(255,59,48,.10); --g-tint-amber:rgba(255,159,10,.14); --g-tint-violet:rgba(175,82,222,.12);
-      --g-base:#F2F2F7; --g-veil:rgba(242,242,247,.86); --g-veil2:rgba(242,242,247,.5);
+      --g-base:#EEF4FB; --g-veil:rgba(238,244,251,.86); --g-veil2:rgba(238,244,251,.5);
       position:relative; isolation:isolate;
     }
     .lg.dark {
-      --g-fill:rgba(44,44,48,.62);
-      --g-chrome:rgba(40,40,44,.6);
-      --g-strong:rgba(36,36,40,.94);
-      --g-thin:rgba(44,44,48,.4);
+      --g-fill:rgba(32,44,62,.62);
+      --g-chrome:rgba(30,42,58,.6);
+      --g-strong:rgba(22,32,46,.94);
+      --g-thin:rgba(32,44,62,.4);
       --g-inset:rgba(255,255,255,.06);
       --g-lens:rgba(255,255,255,.10);
       --g-edge:rgba(255,255,255,.08);
       --g-rim:inset 0 1px 0 rgba(255,255,255,.08);
       --g-drop:0 0 0 transparent;
-      --g-ink:#F5F5F7; --g-ink2:#ABABB3; --g-accent:#6BB6FF;
+      --g-ink:#E6EEF7; --g-ink2:#A7B8CA; --g-accent:#6BB6FF;
       --g-teal:#3DDC70; --g-amber:#FFB340; --g-red:#FF8A82;
       --g-hair:rgba(255,255,255,.10);
       --g-tint-blue:rgba(10,132,255,.18); --g-tint-teal:rgba(48,209,88,.16);
       --g-tint-red:rgba(255,69,58,.16); --g-tint-amber:rgba(255,159,10,.15); --g-tint-violet:rgba(191,90,242,.18);
-      --g-base:#000000; --g-veil:rgba(0,0,0,.86); --g-veil2:rgba(0,0,0,.5);
+      --g-base:#080E17; --g-veil:rgba(8,14,23,.86); --g-veil2:rgba(8,14,23,.5);
     }
     div.lg.bg-slate-50 { background:transparent !important; }
     /* iOS paints the status bar from the pinned header's background, or from
        the body's when the header has none. The header is transparent here, so
        the body carries the backdrop's base colour and the header's veil starts
        from that same colour: status bar, title and page read as one surface. */
-    body.lg-body.bg-slate-50 { background-color:#F2F2F7 !important; }
-    body.lg-body.bg-slate-50.dark { background-color:#000000 !important; }
-    /* The ground is the system grey (black in dark) with one faint wash of the
+    body.lg-body.bg-slate-50 { background-color:#EEF4FB !important; }
+    body.lg-body.bg-slate-50.dark { background-color:#080E17 !important; }
+    /* The ground is a blue-grey (navy in dark) with one faint wash of the
        accent at the top. It used to be a mesh of blue, mint and violet, which
        is the first thing that made the app look machine-made. */
     .lg::before {
       content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
-      background:radial-gradient(90% 46% at 88% -6%, rgba(0,122,255,.09), transparent 70%), #F2F2F7;
+      background:radial-gradient(90% 46% at 88% -6%, rgba(44,135,219,.14), transparent 70%), #EEF4FB;
     }
     .lg.dark::before {
-      background:radial-gradient(90% 46% at 88% -6%, rgba(10,132,255,.15), transparent 70%), #000000;
+      background:radial-gradient(90% 46% at 88% -6%, rgba(44,135,219,.20), transparent 70%), #080E17;
     }
 
     /* Header: no bar. Content blurs out as it slides under the title, in two
@@ -633,7 +633,7 @@
       max-width:32rem; margin:0 auto !important; padding:5px;
       border-radius:999px; background:var(--g-chrome); border:1px solid var(--g-edge);
       -webkit-backdrop-filter:blur(26px) saturate(190%); backdrop-filter:blur(26px) saturate(190%);
-      box-shadow:var(--g-rim), 0 10px 30px -12px rgba(0,0,0,.25), 0 2px 6px -3px rgba(0,0,0,.12);
+      box-shadow:var(--g-rim), 0 10px 30px -12px rgba(16,50,90,.32), 0 2px 6px -3px rgba(16,50,90,.14);
     }
     .lg.dark > header nav { box-shadow:var(--g-rim), 0 18px 40px -14px rgba(0,0,0,.9); }
     .lg > header nav button {
@@ -857,7 +857,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.17';
+const APP_VERSION = '5.18';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -1703,7 +1703,7 @@ function chipStyle(hex) {
   const h=(hex||'').replace('#','');
   const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
   if(!_glass||h.length!==6||c.some(isNaN)) return {backgroundColor:hex,color:onColor(hex)};
-  const a=.74, under=_dark?[27,27,30]:[251,251,253];
+  const a=.74, under=_dark?[23,33,47]:[250,252,254];
   const seen='#'+c.map((v,i)=>Math.round(v*a+under[i]*(1-a)).toString(16).padStart(2,'0')).join('');
   return {backgroundColor:'rgba('+c.join(',')+','+a+')',color:onColor(seen),'--c':hex};
 }
@@ -5397,9 +5397,9 @@ function App() {
   useEffect(()=>{
     document.body.className=(darkMode?'bg-slate-50 dark min-h-screen':'bg-slate-50 min-h-screen')+(glass?' lg-body':'');
     // Paint the page behind the app too, so iOS overscroll shows theme color instead of white
-    document.documentElement.style.backgroundColor=glass?(darkMode?'#000000':'#F2F2F7'):(darkMode?'#0E1621':'#F2F6FB');
+    document.documentElement.style.backgroundColor=glass?(darkMode?'#080E17':'#EEF4FB'):(darkMode?'#0E1621':'#F2F6FB');
     const tc=document.querySelector('meta[name="theme-color"]');
-    if(tc) tc.setAttribute('content',glass?(darkMode?'#000000':'#F2F2F7'):'#3b82f6');
+    if(tc) tc.setAttribute('content',glass?(darkMode?'#080E17':'#EEF4FB'):'#3b82f6');
   },[darkMode,glass]);
 
   const TABS=[{id:'dashboard',label:'דשבורד',icon:'dashboard'},{id:'shifts',label:'משמרות',icon:'calendar'},{id:'expenses',label:'הוצאות',icon:'wallet'},{id:'payslips',label:'תלושים',icon:'receipt'},{id:'jobs',label:'משרות',icon:'briefcase'},{id:'settings',label:'הגדרות',icon:'settings'}];
