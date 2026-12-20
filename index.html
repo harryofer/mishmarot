@@ -558,7 +558,7 @@
       --g-hair:rgba(15,40,70,.11);
       --g-tint-blue:rgba(0,122,255,.10); --g-tint-teal:rgba(52,199,89,.14);
       --g-tint-red:rgba(255,59,48,.10); --g-tint-amber:rgba(255,159,10,.14); --g-tint-violet:rgba(175,82,222,.12);
-      --g-base:#EEF4FB; --g-veil:rgba(238,244,251,.86); --g-veil2:rgba(238,244,251,.5);
+      --g-base:#EEF4FB; --g-rgb:238,244,251; --g-veil:rgba(238,244,251,.86); --g-veil2:rgba(238,244,251,.5);
       position:relative; isolation:isolate;
     }
     .lg.dark {
@@ -576,7 +576,7 @@
       --g-hair:rgba(255,255,255,.10);
       --g-tint-blue:rgba(10,132,255,.18); --g-tint-teal:rgba(48,209,88,.16);
       --g-tint-red:rgba(255,69,58,.16); --g-tint-amber:rgba(255,159,10,.15); --g-tint-violet:rgba(191,90,242,.18);
-      --g-base:#080E17; --g-veil:rgba(8,14,23,.86); --g-veil2:rgba(8,14,23,.5);
+      --g-base:#080E17; --g-rgb:8,14,23; --g-veil:rgba(8,14,23,.86); --g-veil2:rgba(8,14,23,.5);
     }
     div.lg.bg-slate-50 { background:transparent !important; }
     /* iOS paints the status bar from the pinned header's background, or from
@@ -596,22 +596,33 @@
       background:radial-gradient(90% 46% at 88% -6%, rgba(44,135,219,.20), transparent 70%), #080E17;
     }
 
-    /* Header: no bar. Content blurs out as it slides under the title, in two
-       steps so the blur has no hard lower edge. The blur sits on pseudo-elements
-       because backdrop-filter on the header itself would trap the fixed tab bar
-       inside it — and it is stepped rather than masked because a mask on the
-       same element switches the blur off in Chromium. */
+    /* Header: no bar. Content fades into the page colour as it slides up under
+       the title. The fade is colour only: a backdrop blur always ends in a
+       straight edge, and on the iPhone that edge showed as a line under the
+       title. The fade continues below the header — behind the pinned month
+       strip where there is one — and appears only once the page has scrolled,
+       so it never dims the first card at rest. */
     .lg > header.bg-white { background:transparent !important; border-color:transparent !important; box-shadow:none !important; }
     .lg > header::before, .lg > header::after {
       content:''; position:absolute; left:0; right:0; z-index:-1; pointer-events:none;
     }
     .lg > header::before {
-      top:0; bottom:12px; background:linear-gradient(to bottom, var(--g-base) 0%, var(--g-veil) 45%, var(--g-veil2));
-      -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%);
+      top:0; bottom:0;
+      background:linear-gradient(to bottom, var(--g-base) 0%, var(--g-base) 55%, rgba(var(--g-rgb),.94));
     }
-    .lg > header::after {
-      bottom:0; height:12px; background:linear-gradient(to bottom, var(--g-veil2), transparent);
-      -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);
+    .lg > header::after, .lg .strip-pin::before {
+      background:linear-gradient(to bottom, rgba(var(--g-rgb),.94) 0%, rgba(var(--g-rgb),.82) 22%,
+        rgba(var(--g-rgb),.55) 48%, rgba(var(--g-rgb),.24) 72%, rgba(var(--g-rgb),.07) 90%, rgba(var(--g-rgb),0));
+      opacity:0; transition:opacity .18s ease;
+    }
+    .scrolled .lg > header::after, .scrolled .lg .strip-pin::before { opacity:1; }
+    .lg > header::after { top:100%; height:1.9rem; }
+    .lg:has(.strip-pin) > header::after { display:none; }
+    .lg .strip-pin::before {
+      content:''; position:absolute; left:-1rem; right:-1rem; top:-.25rem; bottom:-1.5rem;
+      z-index:-1; pointer-events:none;
+      background:linear-gradient(to bottom, rgba(var(--g-rgb),.94) 0%, rgba(var(--g-rgb),.94) 34%,
+        rgba(var(--g-rgb),.8) 52%, rgba(var(--g-rgb),.5) 70%, rgba(var(--g-rgb),.2) 86%, rgba(var(--g-rgb),.05) 95%, rgba(var(--g-rgb),0));
     }
     .lg .app-title { font-size:1.3rem; font-weight:800; letter-spacing:-.015em; color:var(--g-ink) !important; }
     .lg > header .text-gray-400 { color:var(--g-ink2) !important; }
@@ -857,7 +868,7 @@ const html = htm.bind(h);
 //   major — a significant new capability (a new screen, a new thing the app can do)
 //   minor — everything else: fixes, tweaks, wording, small improvements
 // At minor 999 the next small change is major+1 and minor back to 1.
-const APP_VERSION = '5.18';
+const APP_VERSION = '5.19';
 
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const DAYS   = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
@@ -5349,6 +5360,12 @@ function App() {
   // The pinned month bar sits right under the header, whose height changes
   // with screen width (tab labels wrap) and the offline badge — so measure it.
   const hdrRef=useRef(null);
+  // The fade under the header shows only once the page has moved.
+  useEffect(()=>{
+    const on=()=>document.documentElement.classList.toggle('scrolled',window.scrollY>2);
+    on(); window.addEventListener('scroll',on,{passive:true});
+    return ()=>window.removeEventListener('scroll',on);
+  },[]);
   useEffect(()=>{
     const el=hdrRef.current; if(!el) return;
     const set=()=>document.documentElement.style.setProperty('--hdr-h',el.offsetHeight+'px');
